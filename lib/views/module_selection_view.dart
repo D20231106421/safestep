@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import '../app_theme.dart';
+import '../providers/auth_provider.dart';
 import '../providers/game_provider.dart';
 import '../providers/scenario_provider.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/metric_chip.dart';
+import 'auth_view.dart';
 
 class ModuleSelectionView extends StatelessWidget {
   const ModuleSelectionView({super.key});
@@ -15,6 +17,7 @@ class ModuleSelectionView extends StatelessWidget {
   Widget build(BuildContext context) {
     final game = Provider.of<GameProvider>(context, listen: false);
     final scenarioProv = Provider.of<ScenarioProvider>(context);
+    final auth = Provider.of<AuthProvider>(context);
 
     final modules = [
       {
@@ -140,6 +143,10 @@ class ModuleSelectionView extends StatelessWidget {
                           borderRadius: BorderRadius.circular(16),
                           splashColor: badgeText.withValues(alpha: 0.08),
                           onTap: () {
+                            if (!auth.isLoggedIn) {
+                              _showLoginRequiredDialog(context);
+                              return;
+                            }
                             if (count == 0) {
                               _showEmptyDialog(context);
                               return;
@@ -225,6 +232,60 @@ class ModuleSelectionView extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  void _showLoginRequiredDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          'Log Masuk Diperlukan',
+          style: TextStyle(
+            color: AppColors.textPrimaryOf(context),
+            fontWeight: FontWeight.w900,
+            fontSize: 14,
+          ),
+        ),
+        content: Text(
+          'Sila log masuk atau daftar akaun terlebih dahulu untuk memulakan simulasi latihan.',
+          style: TextStyle(
+            color: AppColors.textSecondaryOf(context),
+            fontSize: 11.5,
+            fontWeight: FontWeight.w500,
+            height: 1.4,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(
+              'Batal',
+              style: TextStyle(color: AppColors.textMutedOf(context)),
+            ),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF106452),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            onPressed: () {
+              Navigator.pop(ctx);
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const AuthView()),
+              );
+            },
+            child: const Text(
+              'Log Masuk / Daftar',
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+            ),
+          ),
+        ],
       ),
     );
   }

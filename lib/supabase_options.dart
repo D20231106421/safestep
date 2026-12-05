@@ -14,6 +14,8 @@ class SupabaseOptions {
     defaultValue: 'sb_publishable_tyEQdvHWNcB8zzEeZfem0w_t552silg',
   );
 
+  static const String authRedirectUrl = 'io.supabase.safestep://login-callback';
+
   static bool get isConfigured =>
       url.isNotEmpty &&
       anonKey.isNotEmpty &&

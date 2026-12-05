@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../app_theme.dart';
+import '../providers/auth_provider.dart';
+import '../providers/guide_news_provider.dart';
+import '../providers/guide_video_provider.dart';
+import '../widgets/custom_text_field.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/glass_card.dart';
 import 'trends_view.dart';
@@ -61,73 +66,45 @@ class _ScamDetailViewState extends State<ScamDetailView> {
     }
   }
 
-  void _showImageZoomDialog(BuildContext context, String imagePath) {
-    showDialog(
-      context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: Colors.transparent,
-        insetPadding: const EdgeInsets.all(16),
-        child: Stack(
-          alignment: Alignment.topRight,
-          children: [
-            InteractiveViewer(
-              panEnabled: true,
-              minScale: 0.5,
-              maxScale: 4.0,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: Image.asset(
-                  imagePath,
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) => Container(
-                    padding: const EdgeInsets.all(24),
-                    color: AppColors.canvasOf(context),
-                    child: Text(
-                      'Imej tidak dapat dimuatkan.',
-                      style: TextStyle(color: AppColors.textPrimaryOf(context)),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            IconButton(
-              icon: const Icon(LucideIcons.x, color: Colors.white, size: 24),
-              onPressed: () => Navigator.pop(ctx),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 
   List<_TabConfig> _buildTabs(BuildContext context) {
     final scam = widget.scamDetail;
+    final auth = Provider.of<AuthProvider>(context);
+    final videoProv = Provider.of<GuideVideoProvider>(context);
+    final override = videoProv.getVideoForGuide(scam.title);
+    final effectiveVideoId = override?.youtubeVideoId ?? scam.youtubeVideoId;
+    final effectiveVideoTitle =
+        override?.youtubeVideoTitle ?? scam.youtubeVideoTitle;
     final tabs = <_TabConfig>[];
 
-    // 1. YouTube Video Tab (if video is available)
-    if (scam.youtubeVideoId != null && scam.youtubeVideoId!.isNotEmpty) {
+    // 1. YouTube Video Tab (shown if video exists or user is Admin)
+    if ((effectiveVideoId != null && effectiveVideoId.isNotEmpty) ||
+        auth.isAdmin) {
       tabs.add(
         _TabConfig(
           label: 'Video',
           icon: LucideIcons.playCircle,
           color: AppColors.emerald,
-          builder: (ctx) => _buildVideoContent(ctx),
+          builder: (ctx) => _buildVideoContent(
+            ctx,
+            videoId: effectiveVideoId,
+            videoTitle: effectiveVideoTitle,
+            isAdmin: auth.isAdmin,
+            hasOverride: override != null,
+          ),
         ),
       );
     }
 
-    // 2. Example Situation Image Tab (if example situation or image is available)
-    if ((scam.exampleMessage != null && scam.exampleMessage!.isNotEmpty) ||
-        (scam.exampleImagePath != null && scam.exampleImagePath!.isNotEmpty)) {
-      tabs.add(
-        _TabConfig(
-          label: 'Contoh Situasi',
-          icon: LucideIcons.image,
-          color: AppColors.emerald,
-          builder: (ctx) => _buildExampleImageContent(ctx),
-        ),
-      );
-    }
+    // 2. Berita Terkini Tab (shows up to 3 latest news for this topic)
+    tabs.add(
+      _TabConfig(
+        label: 'Berita Terkini',
+        icon: LucideIcons.newspaper,
+        color: AppColors.emerald,
+        builder: (ctx) => _buildNewsContent(ctx),
+      ),
+    );
 
     // 3. Cara Ia Berlaku (Original)
     tabs.add(
@@ -225,6 +202,13 @@ class _ScamDetailViewState extends State<ScamDetailView> {
   @override
   Widget build(BuildContext context) {
     final (badgeBg, badgeText) = _getThemeBadgeColors(context, widget.scamDetail.themeColor);
+    final auth = Provider.of<AuthProvider>(context);
+    final videoProv = Provider.of<GuideVideoProvider>(context);
+    final override = videoProv.getVideoForGuide(widget.scamDetail.title);
+    final effectiveVideoId =
+        override?.youtubeVideoId ?? widget.scamDetail.youtubeVideoId;
+    final effectiveVideoTitle =
+        override?.youtubeVideoTitle ?? widget.scamDetail.youtubeVideoTitle;
     final tabs = _buildTabs(context);
 
     // Ensure selected tab is within bounds
@@ -242,6 +226,22 @@ class _ScamDetailViewState extends State<ScamDetailView> {
               title: 'Penjelasan Terperinci',
               subtitle: null,
               onBack: () => Navigator.pop(context),
+              trailing: [
+                if (auth.isAdmin)
+                  HeaderActionButton(
+                    icon: LucideIcons.video,
+                    label: 'Urus Video',
+                    color: AppColors.emeraldBadgeTextOf(context),
+                    backgroundColor: AppColors.emeraldBadgeBgOf(context),
+                    labelColor: AppColors.emeraldBadgeTextOf(context),
+                    onPressed: () => _showManageVideoDialog(
+                      context,
+                      currentVideoId: effectiveVideoId,
+                      currentVideoTitle: effectiveVideoTitle,
+                      hasOverride: override != null,
+                    ),
+                  ),
+              ],
             ),
 
             Expanded(
@@ -419,28 +419,104 @@ class _ScamDetailViewState extends State<ScamDetailView> {
   }
 
   // YouTube Video Card Content
-  Widget _buildVideoContent(BuildContext context) {
-    final videoId = widget.scamDetail.youtubeVideoId!;
-    final videoTitle = widget.scamDetail.youtubeVideoTitle ?? 'Video Penerangan Scammer';
+  Widget _buildVideoContent(
+    BuildContext context, {
+    required String? videoId,
+    required String? videoTitle,
+    required bool isAdmin,
+    required bool hasOverride,
+  }) {
+    if (videoId == null || videoId.isEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(LucideIcons.video, color: AppColors.emerald, size: 14),
+              SizedBox(width: 6),
+              Text(
+                'VIDEO PENERANGAN RINGKAS',
+                style: TextStyle(
+                  color: AppColors.emerald,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.8,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Tiada video YouTube ditetapkan untuk panduan ini.',
+            style: TextStyle(
+              color: AppColors.textSecondaryOf(context),
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          if (isAdmin) ...[
+            const SizedBox(height: 12),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF106452),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              onPressed: () => _showManageVideoDialog(
+                context,
+                currentVideoId: null,
+                currentVideoTitle: null,
+                hasOverride: false,
+              ),
+              icon: const Icon(LucideIcons.plus, size: 16),
+              label: const Text(
+                'Tambah Video YouTube',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+              ),
+            ),
+          ],
+        ],
+      );
+    }
+
+    final displayTitle = videoTitle ?? 'Video Penerangan Scammer';
     final thumbnailUrl = 'https://img.youtube.com/vi/$videoId/hqdefault.jpg';
     final videoUrl = 'https://www.youtube.com/watch?v=$videoId';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Row(
+        Row(
           children: [
-            Icon(LucideIcons.video, color: AppColors.emerald, size: 14),
-            SizedBox(width: 6),
-            Text(
-              'VIDEO PENERANGAN RINGKAS',
-              style: TextStyle(
-                color: AppColors.emerald,
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.8,
+            const Icon(LucideIcons.video, color: AppColors.emerald, size: 14),
+            const SizedBox(width: 6),
+            const Expanded(
+              child: Text(
+                'VIDEO PENERANGAN RINGKAS',
+                style: TextStyle(
+                  color: AppColors.emerald,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.8,
+                ),
               ),
             ),
+            if (isAdmin)
+              TextButton.icon(
+                onPressed: () => _showManageVideoDialog(
+                  context,
+                  currentVideoId: videoId,
+                  currentVideoTitle: displayTitle,
+                  hasOverride: hasOverride,
+                ),
+                icon: const Icon(LucideIcons.pencil, size: 13),
+                label: const Text(
+                  'Edit',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                ),
+              ),
           ],
         ),
         const SizedBox(height: 12),
@@ -520,7 +596,7 @@ class _ScamDetailViewState extends State<ScamDetailView> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              videoTitle,
+                              displayTitle,
                               style: TextStyle(
                                 color: AppColors.textPrimaryOf(context),
                                 fontSize: 13,
@@ -555,163 +631,396 @@ class _ScamDetailViewState extends State<ScamDetailView> {
     );
   }
 
-  // Example Situation Image Content
-  Widget _buildExampleImageContent(BuildContext context) {
+  // Berita Terkini Content (3 latest news for this topic)
+  Widget _buildNewsContent(BuildContext context) {
     final scam = widget.scamDetail;
+    final auth = Provider.of<AuthProvider>(context);
+    final newsProv = Provider.of<GuideNewsProvider>(context);
+    final newsList = newsProv.getLatestNewsForGuide(scam.title, limit: 3);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Row(
+        Row(
           children: [
-            Icon(LucideIcons.image, color: AppColors.emerald, size: 14),
-            SizedBox(width: 6),
-            Text(
-              'CONTOH GAMBAR SITUASI SEBENAR',
-              style: TextStyle(
+            const Icon(LucideIcons.newspaper, color: AppColors.emerald, size: 14),
+            const SizedBox(width: 6),
+            const Expanded(
+              child: Text(
+                'BERITA TERKINI',
+                style: TextStyle(
+                  color: AppColors.emerald,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.8,
+                ),
+              ),
+            ),
+            if (auth.isAdmin)
+              TextButton.icon(
+                onPressed: () => _showNewsEditorDialog(context),
+                icon: const Icon(LucideIcons.plus, size: 14),
+                label: const Text(
+                  'Tambah Berita',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        if (newsProv.isLoading && newsList.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Center(
+              child: CircularProgressIndicator(
                 color: AppColors.emerald,
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.8,
+                strokeWidth: 2.5,
+              ),
+            ),
+          )
+        else if (newsList.isEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.canvasOf(context),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.surfaceBorderOf(context)),
+            ),
+            child: Text(
+              auth.isAdmin
+                  ? 'Belum ada berita untuk topik ini. Tekan "Tambah Berita" untuk memuat naik berita terkini.'
+                  : 'Belum ada berita terkini untuk topik ini buat masa sekarang.',
+              style: TextStyle(
+                color: AppColors.textSecondaryOf(context),
+                fontSize: 11.5,
+                fontWeight: FontWeight.w500,
+                height: 1.4,
+              ),
+            ),
+          )
+        else
+          Column(
+            children: List.generate(newsList.length, (index) {
+              final item = newsList[index];
+              return Column(
+                children: [
+                  if (index > 0)
+                    Divider(
+                      height: 18,
+                      color: AppColors.surfaceBorderOf(context),
+                    ),
+                  InkWell(
+                    onTap: () => _launchExternalUrl(item.articleUrl),
+                    borderRadius: BorderRadius.circular(10),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Thumbnail picture on the left
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Container(
+                              width: 108,
+                              height: 72,
+                              color: AppColors.cardFillOf(context),
+                              child: item.imageUrl.isNotEmpty
+                                  ? Image.network(
+                                      item.imageUrl,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) => Center(
+                                        child: Icon(
+                                          LucideIcons.newspaper,
+                                          size: 24,
+                                          color: AppColors.textMutedOf(context),
+                                        ),
+                                      ),
+                                    )
+                                  : Center(
+                                      child: Icon(
+                                        LucideIcons.newspaper,
+                                        size: 24,
+                                        color: AppColors.textMutedOf(context),
+                                      ),
+                                    ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          // Topic, Date & Title on the right
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        scam.title.toUpperCase(),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: AppColors.rose,
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: 0.4,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      item.newsDate,
+                                      style: TextStyle(
+                                        color: AppColors.textMutedOf(context),
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 5),
+                                Text(
+                                  item.title,
+                                  maxLines: 3,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: AppColors.textPrimaryOf(context),
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w800,
+                                    height: 1.3,
+                                  ),
+                                ),
+                                if (auth.isAdmin) ...[
+                                  const SizedBox(height: 4),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    children: [
+                                      InkWell(
+                                        onTap: () => _showNewsEditorDialog(
+                                          context,
+                                          existing: item,
+                                        ),
+                                        child: const Padding(
+                                          padding: EdgeInsets.all(4),
+                                          child: Icon(
+                                            LucideIcons.pencil,
+                                            size: 13,
+                                            color: AppColors.emerald,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      InkWell(
+                                        onTap: () => _confirmDeleteNews(
+                                          context,
+                                          item,
+                                        ),
+                                        child: const Padding(
+                                          padding: EdgeInsets.all(4),
+                                          child: Icon(
+                                            LucideIcons.trash2,
+                                            size: 13,
+                                            color: AppColors.rose,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            }),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _confirmDeleteNews(
+      BuildContext context, GuideNewsItem item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          'Padam Berita?',
+          style: TextStyle(
+            color: AppColors.textPrimaryOf(context),
+            fontWeight: FontWeight.w900,
+            fontSize: 14,
+          ),
+        ),
+        content: Text(
+          'Berita "${item.title}" akan dipadamkan.',
+          style: TextStyle(
+            color: AppColors.textSecondaryOf(context),
+            fontSize: 11.5,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(
+              'Batal',
+              style: TextStyle(color: AppColors.textMutedOf(context)),
+            ),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.rose,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Padam'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && context.mounted) {
+      await Provider.of<GuideNewsProvider>(context, listen: false)
+          .deleteNews(item.id);
+    }
+  }
+
+  Future<void> _showNewsEditorDialog(
+    BuildContext context, {
+    GuideNewsItem? existing,
+  }) async {
+    final titleCtrl = TextEditingController(text: existing?.title ?? '');
+    final dateCtrl = TextEditingController(text: existing?.newsDate ?? '');
+    final imageCtrl = TextEditingController(text: existing?.imageUrl ?? '');
+    final urlCtrl = TextEditingController(text: existing?.articleUrl ?? '');
+    String? errorMsg;
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(
+            existing == null ? 'Tambah Berita Terkini' : 'Edit Berita Terkini',
+            style: TextStyle(
+              color: AppColors.textPrimaryOf(context),
+              fontWeight: FontWeight.w900,
+              fontSize: 14,
+            ),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Topik: ${widget.scamDetail.title}',
+                  style: const TextStyle(
+                    color: AppColors.emerald,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                CustomTextField(
+                  controller: titleCtrl,
+                  hintText: 'Tajuk Berita (cth: Mangsa rugi RM50,000...)',
+                ),
+                const SizedBox(height: 10),
+                CustomTextField(
+                  controller: dateCtrl,
+                  hintText: 'Tarikh Berita (cth: Nov 27, 2026)',
+                ),
+                const SizedBox(height: 10),
+                CustomTextField(
+                  controller: imageCtrl,
+                  hintText: 'URL Gambar Berita (https://...)',
+                ),
+                const SizedBox(height: 10),
+                CustomTextField(
+                  controller: urlCtrl,
+                  hintText: 'URL Artikel (cth: https://www.bharian.com.my/...)',
+                ),
+                if (errorMsg != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    errorMsg!,
+                    style: const TextStyle(
+                      color: AppColors.rose,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(
+                'Batal',
+                style: TextStyle(color: AppColors.textMutedOf(context)),
+              ),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF106452),
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () async {
+                if (titleCtrl.text.trim().isEmpty ||
+                    dateCtrl.text.trim().isEmpty ||
+                    urlCtrl.text.trim().isEmpty) {
+                  setDialogState(() {
+                    errorMsg = 'Sila isi tajuk, tarikh, dan URL berita.';
+                  });
+                  return;
+                }
+                final auth = Provider.of<AuthProvider>(context, listen: false);
+                final newsProv =
+                    Provider.of<GuideNewsProvider>(context, listen: false);
+                final bool ok;
+                if (existing == null) {
+                  ok = await newsProv.addNews(
+                    guideTitle: widget.scamDetail.title,
+                    title: titleCtrl.text,
+                    newsDate: dateCtrl.text,
+                    imageUrl: imageCtrl.text,
+                    articleUrl: urlCtrl.text,
+                    adminUserId: auth.currentUser?.id,
+                  );
+                } else {
+                  ok = await newsProv.updateNews(
+                    existing: existing,
+                    title: titleCtrl.text,
+                    newsDate: dateCtrl.text,
+                    imageUrl: imageCtrl.text,
+                    articleUrl: urlCtrl.text,
+                  );
+                }
+                if (!ok) {
+                  setDialogState(() {
+                    errorMsg = 'Gagal menyimpan berita. Sila semak sambungan.';
+                  });
+                  return;
+                }
+                if (ctx.mounted) Navigator.pop(ctx);
+              },
+              child: const Text(
+                'Simpan',
+                style: TextStyle(fontWeight: FontWeight.w800),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 12),
-
-        // If local image asset is provided
-        if (scam.exampleImagePath != null && scam.exampleImagePath!.isNotEmpty) ...[
-          GestureDetector(
-            onTap: () => _showImageZoomDialog(context, scam.exampleImagePath!),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Stack(
-                alignment: Alignment.bottomRight,
-                children: [
-                  Image.asset(
-                    scam.exampleImagePath!,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
-                  ),
-                  Container(
-                    margin: const EdgeInsets.all(8),
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.7),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(LucideIcons.zoomIn, size: 12, color: Colors.white),
-                        SizedBox(width: 4),
-                        Text(
-                          'Tekan untuk zoom',
-                          style: TextStyle(color: Colors.white, fontSize: 10),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-        ],
-
-        // Simulated Fake Message / Screenshot Card
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: AppColors.cardFillOf(context).withValues(alpha: 0.5),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.rose.withValues(alpha: 0.4)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(LucideIcons.messageSquare, size: 14, color: AppColors.rose),
-                      const SizedBox(width: 6),
-                      Text(
-                        scam.exampleSender ?? 'Mesej Dari Nombor Tidak Dikenali',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimaryOf(context),
-                        ),
-                      ),
-                    ],
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: AppColors.roseBadgeBgOf(context),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      'CONTOH PALSU',
-                      style: TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.roseBadgeTextOf(context),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.canvasOf(context),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppColors.surfaceBorderOf(context)),
-                ),
-                child: Text(
-                  scam.exampleMessage ?? 'Tiada contoh mesej disediakan.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.45,
-                    color: AppColors.textPrimaryOf(context),
-                    fontStyle: FontStyle.italic,
-                  ),
-                ),
-              ),
-              if (scam.exampleWarningNotes != null && scam.exampleWarningNotes!.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Padding(
-                      padding: EdgeInsets.only(top: 2),
-                      child: Icon(LucideIcons.alertCircle, size: 13, color: AppColors.amber),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        scam.exampleWarningNotes!,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppColors.amber,
-                          height: 1.4,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
+      ),
     );
+    titleCtrl.dispose();
+    dateCtrl.dispose();
+    imageCtrl.dispose();
+    urlCtrl.dispose();
   }
 
   // Original Detail Section Generator (preserves all original texts and structures)
@@ -776,6 +1085,124 @@ class _ScamDetailViewState extends State<ScamDetailView> {
             )),
       ],
     );
+  }
+
+  Future<void> _showManageVideoDialog(
+    BuildContext context, {
+    required String? currentVideoId,
+    required String? currentVideoTitle,
+    required bool hasOverride,
+  }) async {
+    final urlCtrl = TextEditingController(
+      text: currentVideoId != null
+          ? 'https://www.youtube.com/watch?v=$currentVideoId'
+          : '',
+    );
+    final titleCtrl = TextEditingController(text: currentVideoTitle ?? '');
+    String? errorMsg;
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(
+            'Urus Video YouTube',
+            style: TextStyle(
+              color: AppColors.textPrimaryOf(context),
+              fontWeight: FontWeight.w900,
+              fontSize: 14,
+            ),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Masukkan pautan YouTube atau ID Video (11 aksara) untuk "${widget.scamDetail.title}".',
+                  style: TextStyle(
+                    color: AppColors.textSecondaryOf(context),
+                    fontSize: 11,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                CustomTextField(
+                  controller: urlCtrl,
+                  hintText: 'https://www.youtube.com/watch?v=...',
+                ),
+                const SizedBox(height: 10),
+                CustomTextField(
+                  controller: titleCtrl,
+                  hintText: 'Tajuk Video (pilihan)',
+                ),
+                if (errorMsg != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    errorMsg!,
+                    style: const TextStyle(
+                      color: AppColors.rose,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            if (hasOverride)
+              TextButton(
+                onPressed: () async {
+                  await Provider.of<GuideVideoProvider>(context, listen: false)
+                      .removeVideoOverride(widget.scamDetail.title);
+                  if (ctx.mounted) Navigator.pop(ctx);
+                },
+                child: const Text(
+                  'Set Semula',
+                  style: TextStyle(color: AppColors.rose),
+                ),
+              ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(
+                'Batal',
+                style: TextStyle(color: AppColors.textMutedOf(context)),
+              ),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF106452),
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () async {
+                final auth = Provider.of<AuthProvider>(context, listen: false);
+                final videoProv =
+                    Provider.of<GuideVideoProvider>(context, listen: false);
+                final ok = await videoProv.saveVideo(
+                  guideTitle: widget.scamDetail.title,
+                  youtubeInput: urlCtrl.text,
+                  videoTitle: titleCtrl.text,
+                  adminUserId: auth.currentUser?.id,
+                );
+                if (!ok) {
+                  setDialogState(() {
+                    errorMsg = 'Pautan atau ID YouTube tidak sah.';
+                  });
+                  return;
+                }
+                if (ctx.mounted) Navigator.pop(ctx);
+              },
+              child: const Text(
+                'Simpan',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    urlCtrl.dispose();
+    titleCtrl.dispose();
   }
 }
 

@@ -3,10 +3,13 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import '../app_theme.dart';
 import '../models/history_log.dart';
+import '../providers/auth_provider.dart';
 import '../providers/game_provider.dart';
 import '../providers/history_provider.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/glass_card.dart';
+import '../widgets/gradient_button.dart';
+import 'auth_view.dart';
 import 'report_detail_view.dart';
 
 class HistoryView extends StatelessWidget {
@@ -16,6 +19,7 @@ class HistoryView extends StatelessWidget {
   Widget build(BuildContext context) {
     final histProv = Provider.of<HistoryProvider>(context);
     final game = Provider.of<GameProvider>(context, listen: false);
+    final auth = Provider.of<AuthProvider>(context);
 
     return Scaffold(
       backgroundColor: AppColors.canvasOf(context),
@@ -29,7 +33,7 @@ class HistoryView extends StatelessWidget {
               subtitle: null,
               onBack: () => game.setGameState('menu'),
               trailing: [
-                if (histProv.historyLogs.isNotEmpty)
+                if (auth.isLoggedIn && histProv.historyLogs.isNotEmpty)
                   HeaderActionButton(
                     icon: LucideIcons.trash2,
                     label: 'Padam',
@@ -42,28 +46,89 @@ class HistoryView extends StatelessWidget {
 
             // Content
             Expanded(
-              child: histProv.isLoading
-                  ? const Center(
-                      child: CircularProgressIndicator(
-                        color: AppColors.emerald,
-                        strokeWidth: 3,
-                      ),
-                    )
-                  : histProv.historyLogs.isEmpty
-                      ? _buildEmptyState(context)
-                      : ListView.separated(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 4),
-                          itemCount: histProv.historyLogs.length,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(height: 10),
-                          itemBuilder: (context, index) {
-                            final log = histProv.historyLogs[index];
-                            return _buildHistoryCard(context, log, histProv, index);
-                          },
-                        ),
+              child: !auth.isLoggedIn
+                  ? _buildLoginRequiredState(context)
+                  : histProv.isLoading
+                      ? const Center(
+                          child: CircularProgressIndicator(
+                            color: AppColors.emerald,
+                            strokeWidth: 3,
+                          ),
+                        )
+                      : histProv.historyLogs.isEmpty
+                          ? _buildEmptyState(context)
+                          : ListView.separated(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 16, vertical: 4),
+                              itemCount: histProv.historyLogs.length,
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(height: 10),
+                              itemBuilder: (context, index) {
+                                final log = histProv.historyLogs[index];
+                                return _buildHistoryCard(
+                                    context, log, histProv, index);
+                              },
+                            ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLoginRequiredState(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: GlassCard(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 60,
+                height: 60,
+                decoration: BoxDecoration(
+                  color: AppColors.emeraldBadgeBgOf(context),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Icon(
+                  LucideIcons.lock,
+                  color: AppColors.emeraldBadgeTextOf(context),
+                  size: 28,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Log Masuk Diperlukan',
+                style: TextStyle(
+                  color: AppColors.textPrimaryOf(context),
+                  fontSize: 15,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Sila log masuk terlebih dahulu dan mainkan simulasi latihan untuk menyimpan serta menyemak rekod prestasi anda.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: AppColors.textSecondaryOf(context),
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w500,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 20),
+              GradientButton(
+                label: 'LOG MASUK / DAFTAR',
+                icon: LucideIcons.logIn,
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const AuthView()),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

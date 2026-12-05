@@ -2,22 +2,27 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/history_log.dart';
 import '../models/scenario.dart';
+import '../providers/guide_news_provider.dart';
+import '../providers/guide_video_provider.dart';
+import '../providers/user_management_provider.dart';
 import '../supabase_options.dart';
 
 /// CloudSyncService manages synchronization between SafeStep's local storage
-/// and Supabase PostgreSQL under the user's persistent UUID.
+/// and Supabase PostgreSQL.
 class CloudSyncService {
   CloudSyncService._internal();
   static final CloudSyncService instance = CloudSyncService._internal();
 
   static const String _usersTable = 'users';
   static const String _historyTable = 'history_logs';
-  static const String _scenariosTable = 'custom_scenarios';
+  static const String _scenariosTable = 'scenarios';
+  static const String _guideVideosTable = 'scam_guide_videos';
+  static const String _guideNewsTable = 'scam_guide_news';
 
   SupabaseClient? get _client =>
       SupabaseOptions.isConfigured ? Supabase.instance.client : null;
 
-  Future<void> _ensureUserExists(SupabaseClient client, String userId) async {
+  Future<void> _updateUserActivity(SupabaseClient client, String userId) async {
     await client.from(_usersTable).upsert({
       'id': userId,
       'last_active': DateTime.now().toUtc().toIso8601String(),
@@ -79,15 +84,13 @@ class CloudSyncService {
       });
 
   // ---------------------------------------------------------------------------
-  // HISTORY LOGS (SIMULATION REPORTS)
+  // HISTORY LOGS (SIMULATION REPORTS - USER SCOPED)
   // ---------------------------------------------------------------------------
 
-  /// Saves or updates a single simulation history log in Supabase.
   Future<void> saveHistoryLog(String userId, HistoryLog log) async {
     final client = _client;
     if (client == null) return;
     try {
-      await _ensureUserExists(client, userId);
       await client
           .from(_historyTable)
           .upsert(_historyToRow(userId, log), onConflict: 'user_id,id');
@@ -97,12 +100,10 @@ class CloudSyncService {
     }
   }
 
-  /// Bulk saves all history logs to Supabase (e.g. during initial migration).
   Future<void> syncAllHistory(String userId, List<HistoryLog> logs) async {
     final client = _client;
     if (client == null || logs.isEmpty) return;
     try {
-      await _ensureUserExists(client, userId);
       final rows = logs.map((log) => _historyToRow(userId, log)).toList();
       await client.from(_historyTable).upsert(rows, onConflict: 'user_id,id');
       debugPrint('CloudSyncService: Synced ${logs.length} history logs to Supabase.');
@@ -111,7 +112,6 @@ class CloudSyncService {
     }
   }
 
-  /// Fetches all simulation history logs for the given persistent user ID.
   Future<List<HistoryLog>> fetchHistory(String userId) async {
     final client = _client;
     if (client == null) return [];
@@ -138,7 +138,6 @@ class CloudSyncService {
     }
   }
 
-  /// Deletes a specific history log from Supabase.
   Future<void> deleteHistoryLog(String userId, int logId) async {
     final client = _client;
     if (client == null) return;
@@ -154,7 +153,6 @@ class CloudSyncService {
     }
   }
 
-  /// Clears all history logs for this user from Supabase.
   Future<void> clearAllHistory(String userId) async {
     final client = _client;
     if (client == null) return;
@@ -167,33 +165,30 @@ class CloudSyncService {
   }
 
   // ---------------------------------------------------------------------------
-  // CUSTOM SCENARIOS (USER-CREATED)
+  // CUSTOM SCENARIOS (ADMIN-MANAGED, SHARED)
   // ---------------------------------------------------------------------------
 
-  /// Saves a user-created custom scenario to Supabase.
   Future<void> saveCustomScenario(String userId, Scenario scenario) async {
     final client = _client;
     if (client == null) return;
     try {
-      await _ensureUserExists(client, userId);
       await client
           .from(_scenariosTable)
-          .upsert(_scenarioToRow(userId, scenario), onConflict: 'user_id,id');
+          .upsert(_scenarioToRow(userId, scenario), onConflict: 'id');
       debugPrint('CloudSyncService: Saved custom scenario #${scenario.id} to Supabase.');
     } catch (e) {
       debugPrint('CloudSyncService: Error saving custom scenario to Supabase: $e');
     }
   }
 
-  /// Fetches all user-created custom scenarios from Supabase.
-  Future<List<Scenario>> fetchCustomScenarios(String userId) async {
+  Future<List<Scenario>> fetchCustomScenarios([String? userId]) async {
     final client = _client;
     if (client == null) return [];
     try {
       final rows = await client
           .from(_scenariosTable)
           .select()
-          .eq('user_id', userId);
+          .order('id', ascending: false);
 
       final List<Scenario> scenarios = [];
       for (final row in rows) {
@@ -211,15 +206,13 @@ class CloudSyncService {
     }
   }
 
-  /// Deletes a custom scenario from Supabase.
-  Future<void> deleteCustomScenario(String userId, int scenarioId) async {
+  Future<void> deleteCustomScenario(int scenarioId) async {
     final client = _client;
     if (client == null) return;
     try {
       await client
           .from(_scenariosTable)
           .delete()
-          .eq('user_id', userId)
           .eq('id', scenarioId);
       debugPrint('CloudSyncService: Deleted custom scenario #$scenarioId from Supabase.');
     } catch (e) {
@@ -227,14 +220,291 @@ class CloudSyncService {
     }
   }
 
-  /// Records user device / last active metadata in the users table.
+  // ---------------------------------------------------------------------------
+  // SCAM GUIDE YOUTUBE VIDEOS (ADMIN-MANAGED, SHARED)
+  // ---------------------------------------------------------------------------
+
+  Future<List<GuideVideoData>> fetchGuideVideos() async {
+    final client = _client;
+    if (client == null) return [];
+    try {
+      final rows = await client.from(_guideVideosTable).select();
+      return rows
+          .map((r) => GuideVideoData(
+                guideTitle: r['guide_title'] as String,
+                youtubeVideoId: r['youtube_video_id'] as String,
+                youtubeVideoTitle: r['youtube_video_title'] as String,
+              ))
+          .toList();
+    } catch (e) {
+      debugPrint('CloudSyncService: Error fetching guide videos: $e');
+      return [];
+    }
+  }
+
+  Future<void> saveGuideVideo(
+    GuideVideoData video, {
+    String? adminUserId,
+  }) async {
+    final client = _client;
+    if (client == null) return;
+    try {
+      await client.from(_guideVideosTable).upsert({
+        'guide_title': video.guideTitle,
+        'youtube_video_id': video.youtubeVideoId,
+        'youtube_video_title': video.youtubeVideoTitle,
+        if (adminUserId != null) 'updated_by': adminUserId,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }, onConflict: 'guide_title');
+      debugPrint('CloudSyncService: Saved guide video for "${video.guideTitle}".');
+    } catch (e) {
+      debugPrint('CloudSyncService: Error saving guide video: $e');
+    }
+  }
+
+  Future<void> deleteGuideVideo(String guideTitle) async {
+    final client = _client;
+    if (client == null) return;
+    try {
+      await client
+          .from(_guideVideosTable)
+          .delete()
+          .eq('guide_title', guideTitle);
+      debugPrint('CloudSyncService: Deleted guide video for "$guideTitle".');
+    } catch (e) {
+      debugPrint('CloudSyncService: Error deleting guide video: $e');
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // SCAM GUIDE NEWS (BERITA TERKINI - ADMIN-MANAGED, SHARED)
+  // ---------------------------------------------------------------------------
+
+  GuideNewsItem _rowToGuideNews(Map<String, dynamic> r) => GuideNewsItem(
+        id: (r['id'] as num).toInt(),
+        guideTitle: r['guide_title'] as String,
+        title: r['title'] as String,
+        newsDate: r['news_date'] as String,
+        imageUrl: r['image_url'] as String? ?? '',
+        articleUrl: r['article_url'] as String,
+        createdAt: DateTime.tryParse(r['created_at'] as String? ?? '') ??
+            DateTime.now(),
+      );
+
+  Future<List<GuideNewsItem>> fetchGuideNews() async {
+    final client = _client;
+    if (client == null) return [];
+    try {
+      final rows = await client
+          .from(_guideNewsTable)
+          .select()
+          .order('created_at', ascending: false)
+          .order('id', ascending: false);
+      return rows.map(_rowToGuideNews).toList();
+    } catch (e) {
+      debugPrint('CloudSyncService: Error fetching guide news: $e');
+      return [];
+    }
+  }
+
+  Future<GuideNewsItem?> insertGuideNews({
+    required String guideTitle,
+    required String title,
+    required String newsDate,
+    required String imageUrl,
+    required String articleUrl,
+    String? adminUserId,
+  }) async {
+    final client = _client;
+    if (client == null) return null;
+    try {
+      final row = await client
+          .from(_guideNewsTable)
+          .insert({
+            'guide_title': guideTitle,
+            'title': title,
+            'news_date': newsDate,
+            'image_url': imageUrl,
+            'article_url': articleUrl,
+            if (adminUserId != null) 'created_by': adminUserId,
+          })
+          .select()
+          .single();
+      return _rowToGuideNews(row);
+    } catch (e) {
+      debugPrint('CloudSyncService: Error inserting guide news: $e');
+      return null;
+    }
+  }
+
+  Future<bool> updateGuideNews(GuideNewsItem item) async {
+    final client = _client;
+    if (client == null) return false;
+    try {
+      await client.from(_guideNewsTable).update({
+        'title': item.title,
+        'news_date': item.newsDate,
+        'image_url': item.imageUrl,
+        'article_url': item.articleUrl,
+      }).eq('id', item.id);
+      return true;
+    } catch (e) {
+      debugPrint('CloudSyncService: Error updating guide news: $e');
+      return false;
+    }
+  }
+
+  Future<void> deleteGuideNews(int id) async {
+    final client = _client;
+    if (client == null) return;
+    try {
+      await client.from(_guideNewsTable).delete().eq('id', id);
+      debugPrint('CloudSyncService: Deleted guide news #$id.');
+    } catch (e) {
+      debugPrint('CloudSyncService: Error deleting guide news: $e');
+    }
+  }
+
   Future<void> recordUserActivity(String userId) async {
     final client = _client;
     if (client == null) return;
     try {
-      await _ensureUserExists(client, userId);
+      await _updateUserActivity(client, userId);
     } catch (e) {
       debugPrint('CloudSyncService: Failed to record user activity: $e');
+    }
+  }
+
+  // ── Super Admin: User & Admin Management ────────────────────────────────────
+
+  Future<List<ManagedUser>> fetchAllUsers() async {
+    final client = _client;
+    if (client == null) return [];
+    final rows = await client
+        .from(_usersTable)
+        .select('id, email, full_name, role, last_active, created_at')
+        .order('created_at', ascending: false);
+
+    return (rows as List)
+        .map((r) => r as Map<String, dynamic>)
+        .map(
+          (row) => ManagedUser(
+            id: row['id'] as String,
+            email: (row['email'] as String?) ?? '',
+            fullName: (row['full_name'] as String?) ?? '',
+            role: (row['role'] as String?) ?? 'user',
+            lastActive: row['last_active'] != null
+                ? DateTime.tryParse(row['last_active'].toString())
+                : null,
+            createdAt: row['created_at'] != null
+                ? DateTime.tryParse(row['created_at'].toString())
+                : null,
+          ),
+        )
+        .toList();
+  }
+
+  /// Creates an Admin account via a non-persistent SupabaseClient so the
+  /// currently logged-in Super Admin session is not overwritten.
+  Future<String?> createAdminAccount({
+    required String email,
+    required String password,
+    required String fullName,
+  }) async {
+    final client = _client;
+    if (client == null) return 'Supabase belum dikonfigurasi.';
+
+    final tempClient = SupabaseClient(
+      SupabaseOptions.url,
+      SupabaseOptions.anonKey,
+      authOptions: const AuthClientOptions(autoRefreshToken: false),
+    );
+
+    try {
+      final res = await tempClient.auth.signUp(
+        email: email.trim(),
+        password: password,
+        data: {'full_name': fullName.trim()},
+      );
+
+      final createdUser = res.user;
+      if (createdUser == null) {
+        return 'Gagal mencipta akaun admin.';
+      }
+      if (createdUser.identities != null && createdUser.identities!.isEmpty) {
+        return 'E-mel ini telah berdaftar.';
+      }
+
+      await client.rpc(
+        'super_admin_promote_created_admin',
+        params: {
+          'target_user_id': createdUser.id,
+          'target_full_name': fullName.trim(),
+        },
+      );
+      return null;
+    } on AuthException catch (e) {
+      final lower = e.message.toLowerCase();
+      if (lower.contains('already registered') ||
+          lower.contains('user already exists')) {
+        return 'E-mel ini telah berdaftar.';
+      }
+      if (lower.contains('password should be at least')) {
+        return 'Kata laluan mestilah sekurang-kurangnya 6 aksara.';
+      }
+      if (lower.contains('unable to validate email address')) {
+        return 'Format e-mel tidak sah.';
+      }
+      return e.message;
+    } on PostgrestException catch (e) {
+      return e.message;
+    } catch (e) {
+      debugPrint('CloudSyncService: createAdminAccount error: $e');
+      return 'Gagal mencipta akaun admin. Sila cuba lagi.';
+    } finally {
+      await tempClient.dispose();
+    }
+  }
+
+  Future<String?> updateManagedUser({
+    required String userId,
+    required String fullName,
+    required String role,
+  }) async {
+    final client = _client;
+    if (client == null) return 'Supabase belum dikonfigurasi.';
+    try {
+      await client.rpc(
+        'super_admin_update_user',
+        params: {
+          'target_user_id': userId,
+          'new_full_name': fullName.trim(),
+          'new_role': role,
+        },
+      );
+      return null;
+    } on PostgrestException catch (e) {
+      return e.message;
+    } catch (e) {
+      debugPrint('CloudSyncService: updateManagedUser error: $e');
+      return 'Gagal mengemas kini pengguna.';
+    }
+  }
+
+  Future<String?> deleteManagedUser(String userId) async {
+    final client = _client;
+    if (client == null) return 'Supabase belum dikonfigurasi.';
+    try {
+      await client.rpc(
+        'super_admin_delete_user',
+        params: {'target_user_id': userId},
+      );
+      return null;
+    } on PostgrestException catch (e) {
+      return e.message;
+    } catch (e) {
+      debugPrint('CloudSyncService: deleteManagedUser error: $e');
+      return 'Gagal memadam pengguna.';
     }
   }
 }

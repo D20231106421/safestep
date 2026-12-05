@@ -1,24 +1,29 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/scenario.dart';
 import '../models/history_log.dart';
-import 'identity_service.dart';
+import '../supabase_options.dart';
 import 'cloud_sync_service.dart';
 
 class StorageService {
   static const String _scenariosKey = 'safestep_scenarios';
-  static const String _historyKey = 'safestep_history';
+  static const String _historyKeyPrefix = 'safestep_history_';
 
-  final IdentityService _identity = IdentityService.instance;
   final CloudSyncService _cloud = CloudSyncService.instance;
+
+  String? get _currentAuthUserId {
+    if (!SupabaseOptions.isConfigured) return null;
+    return Supabase.instance.client.auth.currentUser?.id;
+  }
 
   // ---------------------------------------------------------------------------
   // SCENARIOS
   // ---------------------------------------------------------------------------
 
   /// Load scenarios from storage, fallback to default curated scenarios list,
-  /// and automatically restore user's custom scenarios from Supabase if available.
+  /// and automatically restore admin-managed custom scenarios from Supabase.
   Future<List<Scenario>> loadScenarios() async {
     final prefs = await SharedPreferences.getInstance();
     final data = prefs.getString(_scenariosKey);
@@ -53,31 +58,28 @@ class StorageService {
       }
     }
 
-    // Background restore of custom scenarios from Supabase
+    // Background restore of shared admin-managed scenarios from Supabase
     _syncCustomScenariosFromCloud(list);
 
     return list;
   }
 
-  /// Syncs and merges custom scenarios from Supabase into local storage.
   Future<List<Scenario>> _syncCustomScenariosFromCloud(List<Scenario> currentList) async {
     try {
-      final userId = await _identity.getOrCreateUserId();
-      final cloudCustom = await _cloud.fetchCustomScenarios(userId);
+      final cloudCustom = await _cloud.fetchCustomScenarios();
       if (cloudCustom.isNotEmpty) {
-        final currentIds = currentList.map((s) => s.id).toSet();
-        final List<Scenario> newlyAdded = [];
-
+        final Map<int, Scenario> byId = {
+          for (final s in currentList) s.id: s,
+        };
+        bool changed = false;
         for (final cloudScen in cloudCustom) {
-          if (!currentIds.contains(cloudScen.id)) {
-            newlyAdded.add(cloudScen);
-          }
+          byId[cloudScen.id] = cloudScen;
+          changed = true;
         }
-
-        if (newlyAdded.isNotEmpty) {
-          final merged = [...newlyAdded, ...currentList];
+        if (changed) {
+          final merged = byId.values.toList();
           await saveScenarios(merged);
-          debugPrint('StorageService: Restored ${newlyAdded.length} custom scenarios from Cloud.');
+          debugPrint('StorageService: Synced ${cloudCustom.length} scenarios from Supabase.');
           return merged;
         }
       }
@@ -87,34 +89,31 @@ class StorageService {
     return currentList;
   }
 
-  /// Save scenarios to SharedPreferences and sync any custom ones to Supabase.
   Future<void> saveScenarios(List<Scenario> list) async {
     final prefs = await SharedPreferences.getInstance();
     final String data = json.encode(list.map((s) => s.toJson()).toList());
     await prefs.setString(_scenariosKey, data);
   }
 
-  /// Save a single custom scenario to both local storage and Supabase.
   Future<void> saveCustomScenarioToCloud(Scenario scenario) async {
+    final userId = _currentAuthUserId;
+    if (userId == null) return;
     try {
-      final userId = await _identity.getOrCreateUserId();
       await _cloud.saveCustomScenario(userId, scenario);
     } catch (e) {
       debugPrint('StorageService: Error saving custom scenario to cloud: $e');
     }
   }
 
-  /// Delete a custom scenario from Supabase.
   Future<void> deleteCustomScenarioFromCloud(int id) async {
+    if (_currentAuthUserId == null) return;
     try {
-      final userId = await _identity.getOrCreateUserId();
-      await _cloud.deleteCustomScenario(userId, id);
+      await _cloud.deleteCustomScenario(id);
     } catch (e) {
       debugPrint('StorageService: Error deleting custom scenario from cloud: $e');
     }
   }
 
-  /// Reset to default standard scenarios.
   Future<List<Scenario>> resetToDefaultScenarios() async {
     final prefs = await SharedPreferences.getInstance();
     final normalized = curatedScenarios
@@ -126,15 +125,15 @@ class StorageService {
   }
 
   // ---------------------------------------------------------------------------
-  // HISTORY LOGS (SIMULATION REPORTS)
+  // HISTORY LOGS (SIMULATION REPORTS - ONLY FOR LOGGED-IN USERS)
   // ---------------------------------------------------------------------------
 
-  /// Load simulation history logs:
-  /// 1. Reads local cache for instant UI rendering.
-  /// 2. If local cache is empty (e.g. after reinstall), pulls from Supabase.
   Future<List<HistoryLog>> loadHistory() async {
+    final userId = _currentAuthUserId;
+    if (userId == null) return [];
+
     final prefs = await SharedPreferences.getInstance();
-    final data = prefs.getString(_historyKey);
+    final data = prefs.getString('$_historyKeyPrefix$userId');
     List<HistoryLog> localLogs = [];
 
     if (data != null && data.isNotEmpty) {
@@ -148,35 +147,31 @@ class StorageService {
       }
     }
 
-    // If local storage is empty (clean reinstall), try pulling from Supabase
-    if (localLogs.isEmpty) {
-      try {
-        final userId = await _identity.getOrCreateUserId();
-        final cloudLogs = await _cloud.fetchHistory(userId);
-        if (cloudLogs.isNotEmpty) {
-          debugPrint('StorageService: Restored ${cloudLogs.length} history logs from Supabase.');
-          await saveHistory(cloudLogs);
-          return cloudLogs;
-        }
-      } catch (e) {
-        debugPrint('StorageService: Error fetching history from cloud: $e');
+    try {
+      final cloudLogs = await _cloud.fetchHistory(userId);
+      if (cloudLogs.isNotEmpty) {
+        await saveHistory(cloudLogs);
+        return cloudLogs;
       }
+    } catch (e) {
+      debugPrint('StorageService: Error fetching history from cloud: $e');
     }
 
     return localLogs;
   }
 
-  /// Save history logs locally and push newest additions to Supabase.
   Future<void> saveHistory(List<HistoryLog> list) async {
+    final userId = _currentAuthUserId;
+    if (userId == null) return;
     final prefs = await SharedPreferences.getInstance();
     final String data = json.encode(list.map((l) => l.toJson()).toList());
-    await prefs.setString(_historyKey, data);
+    await prefs.setString('$_historyKeyPrefix$userId', data);
   }
 
-  /// Save a single simulation report log to Supabase.
   Future<void> saveHistoryLogToCloud(HistoryLog log) async {
+    final userId = _currentAuthUserId;
+    if (userId == null) return;
     try {
-      final userId = await _identity.getOrCreateUserId();
       await _cloud.saveHistoryLog(userId, log);
       await _cloud.recordUserActivity(userId);
     } catch (e) {
@@ -184,20 +179,20 @@ class StorageService {
     }
   }
 
-  /// Delete a history log from Supabase.
   Future<void> deleteHistoryLogFromCloud(int logId) async {
+    final userId = _currentAuthUserId;
+    if (userId == null) return;
     try {
-      final userId = await _identity.getOrCreateUserId();
       await _cloud.deleteHistoryLog(userId, logId);
     } catch (e) {
       debugPrint('StorageService: Error deleting history log from cloud: $e');
     }
   }
 
-  /// Clear all history logs from Supabase.
   Future<void> clearAllHistoryFromCloud() async {
+    final userId = _currentAuthUserId;
+    if (userId == null) return;
     try {
-      final userId = await _identity.getOrCreateUserId();
       await _cloud.clearAllHistory(userId);
     } catch (e) {
       debugPrint('StorageService: Error clearing all history from cloud: $e');

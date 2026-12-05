@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import '../app_theme.dart';
+import '../providers/auth_provider.dart';
 import '../providers/game_provider.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/phishing_logo.dart';
+import 'auth_view.dart';
 
 class HomeView extends StatelessWidget {
   const HomeView({super.key});
@@ -12,6 +14,7 @@ class HomeView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final game = Provider.of<GameProvider>(context, listen: false);
+    final auth = Provider.of<AuthProvider>(context);
     final isDark = AppColors.isDark(context);
 
     return Scaffold(
@@ -22,7 +25,118 @@ class HomeView extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: 12),
+              // ── Top-Right Auth Action ────────────────────────────────────
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  if (!auth.isLoggedIn)
+                    InkWell(
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const AuthView()),
+                      ),
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: AppColors.emeraldBadgeBgOf(context),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: AppColors.emerald.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              LucideIcons.logIn,
+                              size: 14,
+                              color: AppColors.emeraldBadgeTextOf(context),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Log Masuk / Daftar',
+                              style: TextStyle(
+                                color: AppColors.emeraldBadgeTextOf(context),
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  else
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceOf(context),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: AppColors.surfaceBorderOf(context),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            auth.isAdmin
+                                ? LucideIcons.shieldCheck
+                                : LucideIcons.userCheck,
+                            size: 14,
+                            color: AppColors.emerald,
+                          ),
+                          const SizedBox(width: 6),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 120),
+                            child: Text(
+                              auth.displayName,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: AppColors.textPrimaryOf(context),
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: AppColors.emeraldBadgeBgOf(context),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              auth.roleLabel,
+                              style: TextStyle(
+                                color: AppColors.emeraldBadgeTextOf(context),
+                                fontSize: 8.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          InkWell(
+                            onTap: () => auth.signOut(),
+                            borderRadius: BorderRadius.circular(8),
+                            child: Padding(
+                              padding: const EdgeInsets.all(2),
+                              child: Icon(
+                                LucideIcons.logOut,
+                                size: 14,
+                                color: AppColors.roseBadgeTextOf(context),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
 
               // ── Branding Block ───────────────────────────────────────────
               Center(
@@ -96,17 +210,32 @@ class HomeView extends StatelessWidget {
                       onTap: () => game.setGameState('history'),
                       delay: 420,
                     ),
-                    const SizedBox(height: 10),
-                    _buildNavCard(
-                      context,
-                      title: 'KATALOG SENARIO',
-                      subtitle: 'Tambah & urus senario penipuan',
-                      icon: LucideIcons.fileText,
-                      iconColor: AppColors.emeraldBadgeTextOf(context),
-                      iconBgColor: AppColors.emeraldBadgeBgOf(context),
-                      onTap: () => game.setGameState('manage_sim'),
-                      delay: 460,
-                    ),
+                    if (auth.isAdmin) ...[
+                      const SizedBox(height: 10),
+                      _buildNavCard(
+                        context,
+                        title: 'KATALOG SENARIO',
+                        subtitle: 'Tambah & urus senario penipuan',
+                        icon: LucideIcons.fileText,
+                        iconColor: AppColors.emeraldBadgeTextOf(context),
+                        iconBgColor: AppColors.emeraldBadgeBgOf(context),
+                        onTap: () => game.setGameState('manage_sim'),
+                        delay: 460,
+                      ),
+                    ],
+                    if (auth.isSuperAdmin) ...[
+                      const SizedBox(height: 10),
+                      _buildNavCard(
+                        context,
+                        title: 'URUS PENGGUNA',
+                        subtitle: 'Urus pengguna, admin & cipta akaun admin',
+                        icon: LucideIcons.users,
+                        iconColor: AppColors.indigoBadgeTextOf(context),
+                        iconBgColor: AppColors.indigoBadgeBgOf(context),
+                        onTap: () => game.setGameState('manage_users'),
+                        delay: 500,
+                      ),
+                    ],
                   ],
                 ),
               ),

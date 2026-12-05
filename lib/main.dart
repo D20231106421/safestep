@@ -8,9 +8,14 @@ import 'providers/settings_provider.dart';
 import 'providers/history_provider.dart';
 import 'providers/scenario_provider.dart';
 import 'providers/game_provider.dart';
+import 'providers/auth_provider.dart';
+import 'providers/guide_news_provider.dart';
+import 'providers/guide_video_provider.dart';
+import 'providers/user_management_provider.dart';
 import 'services/notification_service.dart';
 import 'services/identity_service.dart';
 import 'views/home_view.dart';
+import 'views/auth_view.dart';
 import 'views/module_selection_view.dart';
 import 'views/simulation_view.dart';
 import 'views/feedback_view.dart';
@@ -19,6 +24,7 @@ import 'views/trends_view.dart';
 import 'views/history_view.dart';
 import 'views/curriculum_view.dart';
 import 'views/settings_view.dart';
+import 'views/user_management_view.dart';
 import 'widgets/phishing_logo.dart';
 
 void main() async {
@@ -73,6 +79,10 @@ class SafeStepApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        ChangeNotifierProvider(create: (_) => AuthProvider()),
+        ChangeNotifierProvider(create: (_) => UserManagementProvider()),
+        ChangeNotifierProvider(create: (_) => GuideNewsProvider()),
+        ChangeNotifierProvider(create: (_) => GuideVideoProvider()),
         ChangeNotifierProvider(create: (_) => SettingsProvider()),
         ChangeNotifierProvider(create: (_) => HistoryProvider()),
         ChangeNotifierProvider(create: (_) => ScenarioProvider()),
@@ -112,13 +122,30 @@ class _AppBootstrapState extends State<AppBootstrap> {
   }
 
   Future<void> _initialize() async {
+    final authProv = Provider.of<AuthProvider>(context, listen: false);
+    final guideNewsProv = Provider.of<GuideNewsProvider>(context, listen: false);
+    final guideVideoProv = Provider.of<GuideVideoProvider>(context, listen: false);
     final scenProv = Provider.of<ScenarioProvider>(context, listen: false);
     final histProv = Provider.of<HistoryProvider>(context, listen: false);
     final settingsProv = Provider.of<SettingsProvider>(context, listen: false);
+    final gameProv = Provider.of<GameProvider>(context, listen: false);
+
+    authProv.onAuthChanged = () {
+      histProv.loadHistory();
+      if (!authProv.isAdmin && gameProv.gameState == 'manage_sim') {
+        gameProv.setGameState('menu');
+      }
+      if (!authProv.isSuperAdmin && gameProv.gameState == 'manage_users') {
+        gameProv.setGameState('menu');
+      }
+    };
 
     try {
+      await authProv.init();
       await Future.wait([
         scenProv.loadScenarios(),
+        guideNewsProv.loadNews(),
+        guideVideoProv.loadVideos(),
         histProv.loadHistory(),
         settingsProv.loadSettings(),
       ]);
@@ -202,6 +229,10 @@ class _ViewRouter extends StatelessWidget {
         return const HistoryView(key: ValueKey('history'));
       case 'manage_sim':
         return const CurriculumView(key: ValueKey('manage_sim'));
+      case 'manage_users':
+        return const UserManagementView(key: ValueKey('manage_users'));
+      case 'auth':
+        return const AuthView(key: ValueKey('auth'));
       case 'settings':
         return const SettingsView(key: ValueKey('settings'));
       default:
@@ -212,6 +243,13 @@ class _ViewRouter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final gameState = context.select<GameProvider, String>((g) => g.gameState);
+    final isAdmin = context.select<AuthProvider, bool>((a) => a.isAdmin);
+    final isSuperAdmin =
+        context.select<AuthProvider, bool>((a) => a.isSuperAdmin);
+    final effectiveState = ((gameState == 'manage_sim' && !isAdmin) ||
+            (gameState == 'manage_users' && !isSuperAdmin))
+        ? 'menu'
+        : gameState;
 
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 300),
@@ -231,7 +269,7 @@ class _ViewRouter extends StatelessWidget {
           ),
         );
       },
-      child: _buildScreen(gameState),
+      child: _buildScreen(effectiveState),
     );
   }
 }

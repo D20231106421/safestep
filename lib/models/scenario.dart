@@ -54,9 +54,25 @@ String normalizeCategoryLabel(String category) {
   }
 }
 
+String normalizeDifficulty(String? difficulty) {
+  switch ((difficulty ?? '').trim().toLowerCase()) {
+    case 'medium':
+    case 'sederhana':
+      return 'medium';
+    case 'hard':
+    case 'sukar':
+      return 'hard';
+    case 'easy':
+    case 'mudah':
+    default:
+      return 'easy';
+  }
+}
+
 class Scenario {
   final int id;
   final bool isActive;
+  final String difficulty; // 'easy' | 'medium' | 'hard'
   final String type; // 'whatsapp' | 'sms' | 'email' | 'phone'
   final String category;
   final String technique;
@@ -71,6 +87,7 @@ class Scenario {
   Scenario({
     required this.id,
     required this.isActive,
+    this.difficulty = 'easy',
     required this.type,
     required this.category,
     required this.technique,
@@ -86,6 +103,7 @@ class Scenario {
   Scenario copyWith({
     int? id,
     bool? isActive,
+    String? difficulty,
     String? type,
     String? category,
     String? technique,
@@ -100,6 +118,7 @@ class Scenario {
     return Scenario(
       id: id ?? this.id,
       isActive: isActive ?? this.isActive,
+      difficulty: difficulty ?? this.difficulty,
       type: type ?? this.type,
       category: category ?? this.category,
       technique: technique ?? this.technique,
@@ -116,6 +135,7 @@ class Scenario {
   Map<String, dynamic> toJson() => {
         'id': id,
         'isActive': isActive,
+        'difficulty': difficulty,
         'type': type,
         'category': category,
         'technique': technique,
@@ -140,6 +160,7 @@ class Scenario {
     return Scenario(
       id: json['id'] as int,
       isActive: json['isActive'] as bool? ?? true,
+      difficulty: normalizeDifficulty(json['difficulty']?.toString()),
       type: json['type'] as String,
       category: normalizeCategoryLabel(json['category']?.toString() ?? ''),
       technique: json['technique'] as String? ?? 'Social Engineering',
@@ -159,6 +180,7 @@ final List<Scenario> curatedScenarios = [
   Scenario(
     id: 1,
     isActive: true,
+    difficulty: 'easy',
     type: 'whatsapp',
     category: 'Penipuan Sokongan Teknikal & Bank',
     technique: 'Social Engineering, Penyalahgunaan Jenama',
@@ -181,6 +203,7 @@ final List<Scenario> curatedScenarios = [
   Scenario(
     id: 2,
     isActive: true,
+    difficulty: 'easy',
     type: 'sms',
     category: 'Penipuan Sokongan Teknikal & Bank',
     technique: 'Phishing Link (Laman Web Bank Palsu)',
@@ -203,6 +226,7 @@ final List<Scenario> curatedScenarios = [
   Scenario(
     id: 3,
     isActive: true,
+    difficulty: 'medium',
     type: 'email',
     category: 'Penipuan Sokongan Teknikal & Bank',
     technique: 'Phishing (Penyamaran E-mel Keselamatan Bank)',
@@ -225,6 +249,7 @@ final List<Scenario> curatedScenarios = [
   Scenario(
     id: 4,
     isActive: true,
+    difficulty: 'hard',
     type: 'phone',
     category: 'Penipuan Sokongan Teknikal & Bank',
     technique: 'Phone Spoofing, Vishing (Social Engineering)',
@@ -247,6 +272,7 @@ final List<Scenario> curatedScenarios = [
   Scenario(
     id: 5,
     isActive: true,
+    difficulty: 'medium',
     type: 'whatsapp',
     category: 'Penyamaran Pihak Berkuasa & Agensi Kerajaan',
     technique: 'Social Engineering, Pemasangan APK Palsu',
@@ -269,6 +295,7 @@ final List<Scenario> curatedScenarios = [
   Scenario(
     id: 6,
     isActive: true,
+    difficulty: 'hard',
     type: 'sms',
     category: 'Penyamaran Pihak Berkuasa & Agensi Kerajaan',
     technique: 'Phishing Link (Portal LHDN Palsu)',
@@ -291,6 +318,7 @@ final List<Scenario> curatedScenarios = [
   Scenario(
     id: 7,
     isActive: true,
+    difficulty: 'easy',
     type: 'email',
     category: 'Penyamaran Pihak Berkuasa & Agensi Kerajaan',
     technique: 'Phishing (Penyamaran Portal Mahkamah)',
@@ -313,6 +341,7 @@ final List<Scenario> curatedScenarios = [
   Scenario(
     id: 8,
     isActive: true,
+    difficulty: 'medium',
     type: 'phone',
     category: 'Penyamaran Pihak Berkuasa & Agensi Kerajaan',
     technique: 'Macau Scam (Panggilan Palsu PDRM / SPRM)',
@@ -335,6 +364,7 @@ final List<Scenario> curatedScenarios = [
   Scenario(
     id: 9,
     isActive: true,
+    difficulty: 'hard',
     type: 'whatsapp',
     category: 'Cabutan Bertuah & Hadiah Palsu',
     technique: 'Social Engineering, Umpan Ganjaran Wang',
@@ -357,6 +387,7 @@ final List<Scenario> curatedScenarios = [
   Scenario(
     id: 10,
     isActive: true,
+    difficulty: 'medium',
     type: 'sms',
     category: 'Cabutan Bertuah & Hadiah Palsu',
     technique: 'Phishing Link (Tebus Hadiah Shopee)',
@@ -379,6 +410,7 @@ final List<Scenario> curatedScenarios = [
   Scenario(
     id: 11,
     isActive: true,
+    difficulty: 'hard',
     type: 'email',
     category: 'Cabutan Bertuah & Hadiah Palsu',
     technique: 'Phishing (Umpan Loteri Antarabangsa)',
@@ -401,6 +433,7 @@ final List<Scenario> curatedScenarios = [
   Scenario(
     id: 12,
     isActive: true,
+    difficulty: 'easy',
     type: 'phone',
     category: 'Cabutan Bertuah & Hadiah Palsu',
     technique: 'Vishing (Social Engineering, Umpan Wang)',
@@ -423,6 +456,7 @@ final List<Scenario> curatedScenarios = [
   Scenario(
     id: 13,
     isActive: true,
+    difficulty: 'easy',
     type: 'whatsapp',
     category: 'Phishing & Smishing',
     technique: 'Phishing (Pencerobohan Akaun Rakan)',
@@ -445,6 +479,7 @@ final List<Scenario> curatedScenarios = [
   Scenario(
     id: 14,
     isActive: true,
+    difficulty: 'easy',
     type: 'sms',
     category: 'Phishing & Smishing',
     technique: 'Smishing (Umpan Caj Penghantaran Parcel)',
@@ -467,6 +502,7 @@ final List<Scenario> curatedScenarios = [
   Scenario(
     id: 15,
     isActive: true,
+    difficulty: 'medium',
     type: 'email',
     category: 'Phishing & Smishing',
     technique: 'Phishing (Palsu Langganan Akaun)',
@@ -489,6 +525,7 @@ final List<Scenario> curatedScenarios = [
   Scenario(
     id: 16,
     isActive: true,
+    difficulty: 'hard',
     type: 'phone',
     category: 'Phishing & Smishing',
     technique: 'Vishing (Social Engineering, Umpan Penghantaran)',
@@ -511,6 +548,7 @@ final List<Scenario> curatedScenarios = [
   Scenario(
     id: 17,
     isActive: true,
+    difficulty: 'medium',
     type: 'whatsapp',
     category: 'Penipuan Penyamar Keluarga',
     technique: 'Social Engineering, Penyamaran Identiti Anak',
@@ -533,6 +571,7 @@ final List<Scenario> curatedScenarios = [
   Scenario(
     id: 18,
     isActive: true,
+    difficulty: 'hard',
     type: 'sms',
     category: 'Penipuan Penyamar Keluarga',
     technique: 'Social Engineering (Menyamar Ahli Keluarga)',
@@ -555,6 +594,7 @@ final List<Scenario> curatedScenarios = [
   Scenario(
     id: 19,
     isActive: true,
+    difficulty: 'easy',
     type: 'email',
     category: 'Penipuan Penyamar Keluarga',
     technique: 'Social Engineering, Penyamaran E-mel Saudara',
@@ -577,6 +617,7 @@ final List<Scenario> curatedScenarios = [
   Scenario(
     id: 20,
     isActive: true,
+    difficulty: 'medium',
     type: 'phone',
     category: 'Penipuan Penyamar Keluarga',
     technique: 'Vishing (Social Engineering, Suara Menangis)',
@@ -599,6 +640,7 @@ final List<Scenario> curatedScenarios = [
   Scenario(
     id: 21,
     isActive: true,
+    difficulty: 'hard',
     type: 'whatsapp',
     category: 'Lain-lain Jenis Modus Operandi',
     technique: 'Job Scam (Tawaran Kerja Sambilan Palsu)',
@@ -621,6 +663,7 @@ final List<Scenario> curatedScenarios = [
   Scenario(
     id: 22,
     isActive: true,
+    difficulty: 'medium',
     type: 'sms',
     category: 'Lain-lain Jenis Modus Operandi',
     technique: 'Loan Scam (Tawaran Pinjaman Wang Tidak Sah)',
@@ -643,6 +686,7 @@ final List<Scenario> curatedScenarios = [
   Scenario(
     id: 23,
     isActive: true,
+    difficulty: 'hard',
     type: 'email',
     category: 'Lain-lain Jenis Modus Operandi',
     technique: 'Investment Scam (Skim Cepat Kaya / Kripto Palsu)',
@@ -665,6 +709,7 @@ final List<Scenario> curatedScenarios = [
   Scenario(
     id: 24,
     isActive: true,
+    difficulty: 'easy',
     type: 'phone',
     category: 'Lain-lain Jenis Modus Operandi',
     technique: 'E-Commerce / Buyer Scam',

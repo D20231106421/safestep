@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/history_log.dart';
+import '../models/scam_guide.dart';
 import '../models/scenario.dart';
 import '../providers/guide_news_provider.dart';
 import '../providers/guide_video_provider.dart';
@@ -16,6 +17,7 @@ class CloudSyncService {
   static const String _usersTable = 'users';
   static const String _historyTable = 'history_logs';
   static const String _scenariosTable = 'scenarios';
+  static const String _scamGuidesTable = 'scam_guides';
   static const String _guideVideosTable = 'scam_guide_videos';
   static const String _guideNewsTable = 'scam_guide_news';
 
@@ -56,6 +58,7 @@ class CloudSyncService {
         'user_id': userId,
         'id': scenario.id,
         'is_active': scenario.isActive,
+        'difficulty': scenario.difficulty,
         'type': scenario.type,
         'category': scenario.category,
         'technique': scenario.technique,
@@ -71,6 +74,7 @@ class CloudSyncService {
   Scenario _rowToScenario(Map<String, dynamic> row) => Scenario.fromJson({
         'id': (row['id'] as num).toInt(),
         'isActive': row['is_active'],
+        'difficulty': row['difficulty'],
         'type': row['type'],
         'category': row['category'],
         'technique': row['technique'],
@@ -217,6 +221,29 @@ class CloudSyncService {
       debugPrint('CloudSyncService: Deleted custom scenario #$scenarioId from Supabase.');
     } catch (e) {
       debugPrint('CloudSyncService: Error deleting custom scenario: $e');
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // PANDUAN PENIPUAN (SCAM GUIDES - ADMIN-MANAGED, SHARED)
+  // ---------------------------------------------------------------------------
+
+  Future<List<ScamDetail>> fetchScamGuides() async {
+    final client = _client;
+    if (client == null) return [];
+    try {
+      final rows = await client
+          .from(_scamGuidesTable)
+          .select()
+          .order('sort_order', ascending: true)
+          .order('id', ascending: true);
+
+      final guides = rows.map((r) => ScamDetail.fromJson(r)).toList();
+      debugPrint('CloudSyncService: Fetched ${guides.length} scam guides from Supabase.');
+      return guides;
+    } catch (e) {
+      debugPrint('CloudSyncService: Error fetching scam guides: $e');
+      return [];
     }
   }
 
@@ -417,7 +444,10 @@ class CloudSyncService {
     final tempClient = SupabaseClient(
       SupabaseOptions.url,
       SupabaseOptions.anonKey,
-      authOptions: const AuthClientOptions(autoRefreshToken: false),
+      authOptions: const AuthClientOptions(
+        autoRefreshToken: false,
+        authFlowType: AuthFlowType.implicit,
+      ),
     );
 
     try {

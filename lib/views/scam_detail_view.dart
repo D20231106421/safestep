@@ -3,13 +3,13 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../app_theme.dart';
+import '../models/scam_guide.dart';
 import '../providers/auth_provider.dart';
 import '../providers/guide_news_provider.dart';
 import '../providers/guide_video_provider.dart';
 import '../widgets/custom_text_field.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/glass_card.dart';
-import 'trends_view.dart';
 
 class ScamDetailView extends StatefulWidget {
   final ScamDetail scamDetail;

@@ -110,11 +110,14 @@ create table if not exists public.history_logs (
 create index if not exists idx_history_logs_user_id_desc
   on public.history_logs (user_id, id desc);
 
--- 3. Admin-Managed Scenarios (shared across all users)
+-- 3. Admin-Managed & Seeded Scenarios (shared across all users)
 create table if not exists public.scenarios (
-  user_id uuid not null references public.users(id) on delete cascade,
+  user_id uuid references public.users(id) on delete set null,
   id bigint not null,
   is_active boolean not null default true,
+  is_default boolean not null default false,
+  difficulty text not null default 'easy'
+    check (difficulty in ('easy', 'medium', 'hard')),
   type text not null,
   category text not null,
   technique text not null default 'Social Engineering',
@@ -128,6 +131,11 @@ create table if not exists public.scenarios (
   created_at timestamptz not null default now(),
   primary key (id)
 );
+
+-- Ensure existing deployments allow nullable user_id for seeded scenarios
+alter table public.scenarios alter column user_id drop not null;
+alter table public.scenarios add column if not exists is_default boolean not null default false;
+alter table public.scenarios add column if not exists difficulty text not null default 'easy';
 
 -- If scenarios already had a composite primary key (user_id, id), keep compatible
 create index if not exists idx_scenarios_id
@@ -157,6 +165,35 @@ create table if not exists public.scam_guide_news (
 create index if not exists idx_scam_guide_news_guide_created
   on public.scam_guide_news (guide_title, created_at desc, id desc);
 
+-- 5b. Panduan Penipuan Information (Scam Types & Communication Guides)
+create table if not exists public.scam_guides (
+  id bigint generated always as identity primary key,
+  title text unique not null,
+  section_type text not null
+    check (section_type in ('scam_type', 'communication_guide')),
+  sort_order integer not null default 0,
+  is_active boolean not null default true,
+  icon_key text not null default 'shield_alert',
+  theme_color_key text not null default 'muted',
+  definition text not null,
+  how_it_works jsonb not null default '[]'::jsonb,
+  warning_signs jsonb not null default '[]'::jsonb,
+  what_to_do jsonb not null default '[]'::jsonb,
+  if_already_scammed jsonb not null default '[]'::jsonb,
+  reporting_contacts jsonb not null default '[]'::jsonb,
+  youtube_video_id text,
+  youtube_video_title text,
+  example_image_path text,
+  example_sender text,
+  example_message text,
+  example_warning_notes text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_scam_guides_section_order
+  on public.scam_guides (section_type, sort_order asc, id asc);
+
 -- 6. Table Privileges & Row Level Security (RLS)
 grant usage on schema public to anon, authenticated;
 grant select, insert, update, delete on table public.users to anon, authenticated;
@@ -164,12 +201,14 @@ grant select, insert, update, delete on table public.history_logs to anon, authe
 grant select, insert, update, delete on table public.scenarios to anon, authenticated;
 grant select, insert, update, delete on table public.scam_guide_videos to anon, authenticated;
 grant select, insert, update, delete on table public.scam_guide_news to anon, authenticated;
+grant select, insert, update, delete on table public.scam_guides to anon, authenticated;
 
 alter table public.users enable row level security;
 alter table public.history_logs enable row level security;
 alter table public.scenarios enable row level security;
 alter table public.scam_guide_videos enable row level security;
 alter table public.scam_guide_news enable row level security;
+alter table public.scam_guides enable row level security;
 
 -- Drop old open policies if they exist
 drop policy if exists "Allow anon full access to users" on public.users;
@@ -177,23 +216,27 @@ drop policy if exists "Allow anon full access to history_logs" on public.history
 drop policy if exists "Allow anon full access to custom_scenarios" on public.scenarios;
 
 -- Users policies: users can read/update their own profile; admins can read all
+drop policy if exists "Users can view own profile" on public.users;
 create policy "Users can view own profile"
   on public.users for select
   to authenticated
   using (auth.uid() = id or public.is_admin_user());
 
+drop policy if exists "Users can update own profile" on public.users;
 create policy "Users can update own profile"
   on public.users for update
   to authenticated
   using (auth.uid() = id)
   with check (auth.uid() = id);
 
+drop policy if exists "Users can insert own profile" on public.users;
 create policy "Users can insert own profile"
   on public.users for insert
   to authenticated
   with check (auth.uid() = id);
 
 -- History Logs policies: strictly scoped to the logged-in user
+drop policy if exists "Users can manage own history_logs" on public.history_logs;
 create policy "Users can manage own history_logs"
   on public.history_logs for all
   to authenticated
@@ -201,68 +244,106 @@ create policy "Users can manage own history_logs"
   with check (auth.uid() = user_id);
 
 -- Scenarios policies: everyone can read; only admin/super_admin can write
+drop policy if exists "Anyone can read scenarios" on public.scenarios;
 create policy "Anyone can read scenarios"
   on public.scenarios for select
   to anon, authenticated
   using (true);
 
+drop policy if exists "Admins can insert scenarios" on public.scenarios;
 create policy "Admins can insert scenarios"
   on public.scenarios for insert
   to authenticated
   with check (public.is_admin_user());
 
+drop policy if exists "Admins can update scenarios" on public.scenarios;
 create policy "Admins can update scenarios"
   on public.scenarios for update
   to authenticated
   using (public.is_admin_user())
   with check (public.is_admin_user());
 
+drop policy if exists "Admins can delete scenarios" on public.scenarios;
 create policy "Admins can delete scenarios"
   on public.scenarios for delete
   to authenticated
   using (public.is_admin_user());
 
 -- Scam Guide Videos policies: everyone can read; only admin/super_admin can write
+drop policy if exists "Anyone can read scam_guide_videos" on public.scam_guide_videos;
 create policy "Anyone can read scam_guide_videos"
   on public.scam_guide_videos for select
   to anon, authenticated
   using (true);
 
+drop policy if exists "Admins can insert scam_guide_videos" on public.scam_guide_videos;
 create policy "Admins can insert scam_guide_videos"
   on public.scam_guide_videos for insert
   to authenticated
   with check (public.is_admin_user());
 
+drop policy if exists "Admins can update scam_guide_videos" on public.scam_guide_videos;
 create policy "Admins can update scam_guide_videos"
   on public.scam_guide_videos for update
   to authenticated
   using (public.is_admin_user())
   with check (public.is_admin_user());
 
+drop policy if exists "Admins can delete scam_guide_videos" on public.scam_guide_videos;
 create policy "Admins can delete scam_guide_videos"
   on public.scam_guide_videos for delete
   to authenticated
   using (public.is_admin_user());
 
 -- Scam Guide News policies: everyone can read; only admin/super_admin can write
+drop policy if exists "Anyone can read scam_guide_news" on public.scam_guide_news;
 create policy "Anyone can read scam_guide_news"
   on public.scam_guide_news for select
   to anon, authenticated
   using (true);
 
+drop policy if exists "Admins can insert scam_guide_news" on public.scam_guide_news;
 create policy "Admins can insert scam_guide_news"
   on public.scam_guide_news for insert
   to authenticated
   with check (public.is_admin_user());
 
+drop policy if exists "Admins can update scam_guide_news" on public.scam_guide_news;
 create policy "Admins can update scam_guide_news"
   on public.scam_guide_news for update
   to authenticated
   using (public.is_admin_user())
   with check (public.is_admin_user());
 
+drop policy if exists "Admins can delete scam_guide_news" on public.scam_guide_news;
 create policy "Admins can delete scam_guide_news"
   on public.scam_guide_news for delete
+  to authenticated
+  using (public.is_admin_user());
+
+-- Scam Guides policies: everyone can read; only admin/super_admin can write
+drop policy if exists "Anyone can read scam_guides" on public.scam_guides;
+create policy "Anyone can read scam_guides"
+  on public.scam_guides for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "Admins can insert scam_guides" on public.scam_guides;
+create policy "Admins can insert scam_guides"
+  on public.scam_guides for insert
+  to authenticated
+  with check (public.is_admin_user());
+
+drop policy if exists "Admins can update scam_guides" on public.scam_guides;
+create policy "Admins can update scam_guides"
+  on public.scam_guides for update
+  to authenticated
+  using (public.is_admin_user())
+  with check (public.is_admin_user());
+
+drop policy if exists "Admins can delete scam_guides" on public.scam_guides;
+create policy "Admins can delete scam_guides"
+  on public.scam_guides for delete
   to authenticated
   using (public.is_admin_user());
 

@@ -11,6 +11,7 @@ import 'providers/game_provider.dart';
 import 'providers/auth_provider.dart';
 import 'providers/guide_news_provider.dart';
 import 'providers/guide_video_provider.dart';
+import 'providers/scam_guide_provider.dart';
 import 'providers/user_management_provider.dart';
 import 'services/notification_service.dart';
 import 'services/identity_service.dart';
@@ -23,6 +24,7 @@ import 'views/end_view.dart';
 import 'views/trends_view.dart';
 import 'views/history_view.dart';
 import 'views/curriculum_view.dart';
+import 'views/difficulty_selection_view.dart';
 import 'views/settings_view.dart';
 import 'views/user_management_view.dart';
 import 'widgets/phishing_logo.dart';
@@ -83,6 +85,7 @@ class SafeStepApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => UserManagementProvider()),
         ChangeNotifierProvider(create: (_) => GuideNewsProvider()),
         ChangeNotifierProvider(create: (_) => GuideVideoProvider()),
+        ChangeNotifierProvider(create: (_) => ScamGuideProvider()),
         ChangeNotifierProvider(create: (_) => SettingsProvider()),
         ChangeNotifierProvider(create: (_) => HistoryProvider()),
         ChangeNotifierProvider(create: (_) => ScenarioProvider()),
@@ -125,6 +128,7 @@ class _AppBootstrapState extends State<AppBootstrap> {
     final authProv = Provider.of<AuthProvider>(context, listen: false);
     final guideNewsProv = Provider.of<GuideNewsProvider>(context, listen: false);
     final guideVideoProv = Provider.of<GuideVideoProvider>(context, listen: false);
+    final scamGuideProv = Provider.of<ScamGuideProvider>(context, listen: false);
     final scenProv = Provider.of<ScenarioProvider>(context, listen: false);
     final histProv = Provider.of<HistoryProvider>(context, listen: false);
     final settingsProv = Provider.of<SettingsProvider>(context, listen: false);
@@ -144,6 +148,7 @@ class _AppBootstrapState extends State<AppBootstrap> {
       await authProv.init();
       await Future.wait([
         scenProv.loadScenarios(),
+        scamGuideProv.loadGuides(),
         guideNewsProv.loadNews(),
         guideVideoProv.loadVideos(),
         histProv.loadHistory(),
@@ -215,6 +220,8 @@ class _ViewRouter extends StatelessWidget {
     switch (gameState) {
       case 'menu':
         return const HomeView(key: ValueKey('menu'));
+      case 'choose_difficulty':
+        return const DifficultySelectionView(key: ValueKey('choose_difficulty'));
       case 'choose_category':
         return const ModuleSelectionView(key: ValueKey('choose_category'));
       case 'playing':

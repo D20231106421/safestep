@@ -28,6 +28,7 @@ class _ScenarioEditorViewState extends State<ScenarioEditorView> {
   late TextEditingController _explanationCtrl;
 
   String _type = 'whatsapp';
+  String _difficulty = 'easy';
   bool _isScam = true;
   bool _isActive = true;
 
@@ -70,6 +71,7 @@ class _ScenarioEditorViewState extends State<ScenarioEditorView> {
 
     if (s != null) {
       _type = _supportedTypes.contains(s.type) ? s.type : 'whatsapp';
+      _difficulty = normalizeDifficulty(s.difficulty);
       _isScam = s.isScam;
       _isActive = s.isActive;
       for (final r in s.replyOptions) {
@@ -200,6 +202,39 @@ class _ScenarioEditorViewState extends State<ScenarioEditorView> {
                         _category,
                         _categories,
                         (v) => setState(() => _category = v!),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    _sectionCard(
+                      title: 'TAHAP KESUKARAN',
+                      subtitle: 'Tetapkan tahap kesukaran senario ini (Mudah, Sederhana, atau Sukar).',
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          _buildSafetyChip(
+                            label: 'MUDAH (EASY)',
+                            value: 'easy',
+                            groupValue: _difficulty,
+                            activeColor: AppColors.emerald,
+                            onTap: () => setState(() => _difficulty = 'easy'),
+                          ),
+                          _buildSafetyChip(
+                            label: 'SEDERHANA (MEDIUM)',
+                            value: 'medium',
+                            groupValue: _difficulty,
+                            activeColor: AppColors.amber,
+                            onTap: () => setState(() => _difficulty = 'medium'),
+                          ),
+                          _buildSafetyChip(
+                            label: 'SUKAR (HARD)',
+                            value: 'hard',
+                            groupValue: _difficulty,
+                            activeColor: AppColors.rose,
+                            onTap: () => setState(() => _difficulty = 'hard'),
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -707,6 +742,7 @@ class _ScenarioEditorViewState extends State<ScenarioEditorView> {
     final newScenario = Scenario(
       id: isEdit ? widget.scenario!.id : DateTime.now().millisecondsSinceEpoch,
       isActive: _isActive,
+      difficulty: _difficulty,
       type: _type,
       category: _category,
       technique: _techniqueCtrl.text.trim().isEmpty

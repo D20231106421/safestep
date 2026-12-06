@@ -157,6 +157,46 @@ class _CurriculumViewState extends State<CurriculumView> {
     );
   }
 
+  Widget _buildDifficultyBadge(BuildContext context, String difficulty) {
+    final String label;
+    final Color bg;
+    final Color fg;
+    switch (difficulty) {
+      case 'medium':
+        label = 'Sederhana';
+        bg = AppColors.amberBadgeBgOf(context);
+        fg = AppColors.amberBadgeTextOf(context);
+        break;
+      case 'hard':
+        label = 'Sukar';
+        bg = AppColors.roseBadgeBgOf(context);
+        fg = AppColors.roseBadgeTextOf(context);
+        break;
+      case 'easy':
+      default:
+        label = 'Mudah';
+        bg = AppColors.emeraldBadgeBgOf(context);
+        fg = AppColors.emeraldBadgeTextOf(context);
+    }
+    return Container(
+      height: 26,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: fg,
+          fontSize: 9.5,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
+
   Widget _buildTile(
     BuildContext context,
     Scenario s,
@@ -250,6 +290,7 @@ class _CurriculumViewState extends State<CurriculumView> {
                   ),
                 ),
                 const SizedBox(width: 6),
+                _buildDifficultyBadge(context, s.difficulty),
                 const Spacer(),
                 GestureDetector(
                   onTap: () => Navigator.push(

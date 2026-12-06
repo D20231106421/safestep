@@ -9,7 +9,8 @@ class GameProvider with ChangeNotifier {
   final ApiService _apiService = ApiService();
 
   // Core navigation state
-  String _gameState = 'menu'; // 'menu' | 'choose_category' | 'playing' | 'feedback' | 'end' | 'trends' | 'history' | 'manage_sim'
+  String _gameState = 'menu'; // 'menu' | 'choose_difficulty' | 'choose_category' | 'playing' | 'feedback' | 'end' | 'trends' | 'history' | 'manage_sim'
+  String? _selectedDifficulty; // 'easy' | 'medium' | 'hard' | null
   
   // Game session states
   List<Scenario> _currentPool = [];
@@ -38,6 +39,7 @@ class GameProvider with ChangeNotifier {
 
   // Getters
   String get gameState => _gameState;
+  String? get selectedDifficulty => _selectedDifficulty;
   List<Scenario> get currentPool => _currentPool;
   int get currentIndex => _currentIndex;
   int get score => _score;
@@ -64,6 +66,11 @@ class GameProvider with ChangeNotifier {
 
   void setGameState(String state) {
     _gameState = state;
+    notifyListeners();
+  }
+
+  void setSelectedDifficulty(String? difficulty) {
+    _selectedDifficulty = difficulty;
     notifyListeners();
   }
 
@@ -169,9 +176,22 @@ class GameProvider with ChangeNotifier {
     return false;
   }
 
-  // Start new training pool based on category selection
-  void startNewGameWithCategory(String catId, List<Scenario> masterList) {
-    final activeScenarios = masterList.where((s) => s.isActive).toList();
+  // Start new training pool based on category & difficulty selection
+  void startNewGameWithCategory(
+    String catId,
+    List<Scenario> masterList, {
+    String? difficulty,
+  }) {
+    final effectiveDifficulty = difficulty ?? _selectedDifficulty;
+    final activeScenarios = masterList.where((s) {
+      if (!s.isActive) return false;
+      if (effectiveDifficulty != null &&
+          effectiveDifficulty.isNotEmpty &&
+          effectiveDifficulty != 'all') {
+        return s.difficulty == effectiveDifficulty;
+      }
+      return true;
+    }).toList();
     if (activeScenarios.isEmpty) return;
 
     List<Scenario> filtered = [];

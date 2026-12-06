@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import '../app_theme.dart';
+import '../models/scenario.dart';
 import '../providers/auth_provider.dart';
 import '../providers/game_provider.dart';
+import '../providers/history_provider.dart';
 import '../providers/scenario_provider.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/glass_app_bar.dart';
@@ -17,7 +19,13 @@ class ModuleSelectionView extends StatelessWidget {
   Widget build(BuildContext context) {
     final game = Provider.of<GameProvider>(context, listen: false);
     final scenarioProv = Provider.of<ScenarioProvider>(context);
+    final historyProv = Provider.of<HistoryProvider>(context);
     final auth = Provider.of<AuthProvider>(context);
+
+    final answeredScenarioIds = <int>{
+      for (final log in historyProv.historyLogs)
+        for (final r in log.results) r.id,
+    };
 
     final modules = [
       {
@@ -91,10 +99,42 @@ class ModuleSelectionView extends StatelessWidget {
       }
     }
 
-    int getCategoryCount(String catId) {
-      final active = scenarioProv.masterScenarios.where((s) => s.isActive).toList();
-      if (catId == 'all') return active.length;
-      return active.where((s) => game.isScenarioInId(s, catId)).length;
+    final selectedDiff = game.selectedDifficulty;
+
+    String difficultyLabel(String? d) {
+      switch (d) {
+        case 'easy':
+          return 'Tahap Mudah';
+        case 'medium':
+          return 'Tahap Sederhana';
+        case 'hard':
+          return 'Tahap Sukar';
+        default:
+          return 'Semua Tahap';
+      }
+    }
+
+    List<Scenario> getModuleScenarios(String catId) {
+      final active = scenarioProv.masterScenarios.where((s) {
+        if (!s.isActive) return false;
+        if (selectedDiff != null &&
+            selectedDiff.isNotEmpty &&
+            selectedDiff != 'all') {
+          return s.difficulty == selectedDiff;
+        }
+        return true;
+      }).toList();
+      if (catId == 'all') return active;
+      return active.where((s) => game.isScenarioInId(s, catId)).toList();
+    }
+
+    int getCategoryCount(String catId) => getModuleScenarios(catId).length;
+
+    bool isModuleDone(String catId) {
+      if (!auth.isLoggedIn) return false;
+      final list = getModuleScenarios(catId);
+      return list.isNotEmpty &&
+          list.every((s) => answeredScenarioIds.contains(s.id));
     }
 
     return Scaffold(
@@ -106,8 +146,8 @@ class ModuleSelectionView extends StatelessWidget {
             // Header
             DarkPageHeader(
               title: 'Pilih Modul Latihan',
-              subtitle: null,
-              onBack: () => game.setGameState('menu'),
+              subtitle: difficultyLabel(selectedDiff),
+              onBack: () => game.setGameState('choose_difficulty'),
             ),
 
             Padding(
@@ -131,6 +171,7 @@ class ModuleSelectionView extends StatelessWidget {
                   final item = modules[index];
                   final catId = item['id'] as String;
                   final count = getCategoryCount(catId);
+                  final isDone = isModuleDone(catId);
                   final (badgeBg, badgeText) = getModuleColors(catId);
 
                   return Padding(
@@ -195,6 +236,15 @@ class ModuleSelectionView extends StatelessWidget {
                                             ),
                                           ),
                                           const SizedBox(width: 8),
+                                          if (isDone) ...[
+                                            const MetricChip.emerald(
+                                              label: 'Selesai',
+                                              icon: LucideIcons.checkCircle,
+                                              fontSize: 8.5,
+                                              iconSize: 10,
+                                            ),
+                                            const SizedBox(width: 6),
+                                          ],
                                           MetricChip(
                                             label: '$count Kes',
                                             backgroundColor: count > 0

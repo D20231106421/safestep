@@ -22,71 +22,44 @@ class StorageService {
   // SCENARIOS
   // ---------------------------------------------------------------------------
 
-  /// Load scenarios from storage, fallback to default curated scenarios list,
-  /// and automatically restore admin-managed custom scenarios from Supabase.
+  /// Load scenarios from Supabase as primary source of truth,
+  /// with SharedPreferences as offline cache and curatedScenarios as last-resort fallback.
   Future<List<Scenario>> loadScenarios() async {
     final prefs = await SharedPreferences.getInstance();
-    final data = prefs.getString(_scenariosKey);
-    List<Scenario> list = [];
 
-    if (data == null) {
-      list = curatedScenarios
-          .map((s) => s.copyWith(category: normalizeCategoryLabel(s.category)))
-          .toList();
-    } else {
+    // 1. Try fetching from Supabase first
+    try {
+      final cloudScenarios = await _cloud.fetchCustomScenarios();
+      if (cloudScenarios.isNotEmpty) {
+        final normalized = cloudScenarios
+            .map((s) => s.copyWith(category: normalizeCategoryLabel(s.category)))
+            .toList()
+          ..sort((a, b) => a.id.compareTo(b.id));
+        await saveScenarios(normalized);
+        return normalized;
+      }
+    } catch (e) {
+      debugPrint('StorageService: Cloud scenario fetch error: $e');
+    }
+
+    // 2. Fallback to local SharedPreferences cache
+    final data = prefs.getString(_scenariosKey);
+    if (data != null && data.isNotEmpty) {
       try {
         final List<dynamic> decoded = json.decode(data);
-        list = decoded
+        return decoded
             .map((e) => Scenario.fromJson(e as Map<String, dynamic>))
             .map((s) => s.copyWith(category: normalizeCategoryLabel(s.category)))
             .toList();
-
-        // Ensure default scenarios are always present
-        final existingIds = list.map((s) => s.id).toSet();
-        final List<Scenario> missing = curatedScenarios
-            .where((s) => !existingIds.contains(s.id))
-            .map((s) => s.copyWith(category: normalizeCategoryLabel(s.category)))
-            .toList();
-        if (missing.isNotEmpty) {
-          list = [...list, ...missing];
-          await saveScenarios(list);
-        }
       } catch (e) {
-        list = curatedScenarios
-            .map((s) => s.copyWith(category: normalizeCategoryLabel(s.category)))
-            .toList();
+        debugPrint('StorageService: Local cache decode error: $e');
       }
     }
 
-    // Background restore of shared admin-managed scenarios from Supabase
-    _syncCustomScenariosFromCloud(list);
-
-    return list;
-  }
-
-  Future<List<Scenario>> _syncCustomScenariosFromCloud(List<Scenario> currentList) async {
-    try {
-      final cloudCustom = await _cloud.fetchCustomScenarios();
-      if (cloudCustom.isNotEmpty) {
-        final Map<int, Scenario> byId = {
-          for (final s in currentList) s.id: s,
-        };
-        bool changed = false;
-        for (final cloudScen in cloudCustom) {
-          byId[cloudScen.id] = cloudScen;
-          changed = true;
-        }
-        if (changed) {
-          final merged = byId.values.toList();
-          await saveScenarios(merged);
-          debugPrint('StorageService: Synced ${cloudCustom.length} scenarios from Supabase.');
-          return merged;
-        }
-      }
-    } catch (e) {
-      debugPrint('StorageService: Cloud scenario sync error: $e');
-    }
-    return currentList;
+    // 3. Last-resort offline fallback
+    return curatedScenarios
+        .map((s) => s.copyWith(category: normalizeCategoryLabel(s.category)))
+        .toList();
   }
 
   Future<void> saveScenarios(List<Scenario> list) async {

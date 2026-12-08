@@ -91,6 +91,38 @@ class ScamDetail {
     }
   }
 
+  ScamDetail copyWith({
+    List<String>? howItWorks,
+    List<String>? warningSigns,
+    List<String>? whatToDo,
+    List<String>? ifAlreadyScammed,
+    List<String>? reportingContacts,
+  }) {
+    return ScamDetail(
+      id: id,
+      title: title,
+      sectionType: sectionType,
+      sortOrder: sortOrder,
+      isActive: isActive,
+      iconKey: iconKey,
+      themeColorKey: themeColorKey,
+      definition: definition,
+      howItWorks: howItWorks ?? this.howItWorks,
+      warningSigns: warningSigns ?? this.warningSigns,
+      whatToDo: whatToDo ?? this.whatToDo,
+      ifAlreadyScammed: ifAlreadyScammed ?? this.ifAlreadyScammed,
+      reportingContacts: reportingContacts ?? this.reportingContacts,
+      icon: icon,
+      themeColor: themeColor,
+      youtubeVideoId: youtubeVideoId,
+      youtubeVideoTitle: youtubeVideoTitle,
+      exampleImagePath: exampleImagePath,
+      exampleSender: exampleSender,
+      exampleMessage: exampleMessage,
+      exampleWarningNotes: exampleWarningNotes,
+    );
+  }
+
   Map<String, dynamic> toJson() => {
         if (id != null) 'id': id,
         'title': title,

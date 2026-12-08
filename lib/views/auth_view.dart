@@ -151,8 +151,8 @@ class _AuthViewState extends State<AuthView> {
                     // Info Banner
                     Text(
                       _isSignUp
-                          ? 'Daftar akaun Warga Emas atau Penjaga untuk menyimpan rekod latihan anda.'
-                          : 'Log masuk sebagai Warga Emas, Penjaga, Admin, atau Super Admin.',
+                          ? 'Daftar akaun Warga Emas atau Penjaga untuk menyimpan rekod latihan anda'
+                          : 'Log masuk sebagai Warga Emas atau Penjaga untuk menyimpan rekod latihan anda',
                       style: TextStyle(
                         color: AppColors.textSecondaryOf(context),
                         fontSize: 11,
@@ -295,6 +295,10 @@ class _AuthViewState extends State<AuthView> {
                                     icon: _isSignUp
                                         ? LucideIcons.userPlus
                                         : LucideIcons.logIn,
+                                    gradientColors: const [
+                                      Color(0xFF106452),
+                                      Color(0xFF106452),
+                                    ],
                                     onPressed: () => _submitEmailAuth(auth),
                                   ),
                           ],

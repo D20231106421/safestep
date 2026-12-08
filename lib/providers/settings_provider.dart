@@ -30,11 +30,11 @@ class SettingsProvider with ChangeNotifier {
   int get notificationIntervalSeconds {
     switch (_alertFrequency) {
       case 'Tinggi':
-        return 15;
+        return 3 * 3600;
       case 'Sederhana':
-        return 45;
+        return 12 * 3600;
       case 'Rendah':
-        return 90;
+        return 24 * 3600;
       default:
         return -1;
     }

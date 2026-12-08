@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -7,6 +8,7 @@ import '../models/scam_guide.dart';
 import '../providers/auth_provider.dart';
 import '../providers/guide_news_provider.dart';
 import '../providers/guide_video_provider.dart';
+import '../providers/scam_guide_provider.dart';
 import '../widgets/custom_text_field.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/glass_card.dart';
@@ -67,8 +69,20 @@ class _ScamDetailViewState extends State<ScamDetailView> {
   }
 
 
+  ScamDetail _currentScam(BuildContext context) {
+    final guideProv = Provider.of<ScamGuideProvider>(context);
+    final initial = widget.scamDetail;
+    for (final g in guideProv.allGuides) {
+      if ((initial.id != null && g.id == initial.id) ||
+          g.title == initial.title) {
+        return g;
+      }
+    }
+    return initial;
+  }
+
   List<_TabConfig> _buildTabs(BuildContext context) {
-    final scam = widget.scamDetail;
+    final scam = _currentScam(context);
     final auth = Provider.of<AuthProvider>(context);
     final videoProv = Provider.of<GuideVideoProvider>(context);
     final override = videoProv.getVideoForGuide(scam.title);
@@ -114,6 +128,8 @@ class _ScamDetailViewState extends State<ScamDetailView> {
         color: AppColors.emerald,
         builder: (ctx) => _buildDetailSection(
           ctx,
+          scam: scam,
+          fieldKey: 'how_it_works',
           title: 'CARA IA BERLAKU',
           icon: LucideIcons.workflow,
           color: AppColors.emerald,
@@ -132,6 +148,8 @@ class _ScamDetailViewState extends State<ScamDetailView> {
         color: AppColors.emerald,
         builder: (ctx) => _buildDetailSection(
           ctx,
+          scam: scam,
+          fieldKey: 'warning_signs',
           title: 'TANDA AMARAN',
           icon: LucideIcons.alertTriangle,
           color: AppColors.emerald,
@@ -150,6 +168,8 @@ class _ScamDetailViewState extends State<ScamDetailView> {
         color: AppColors.emerald,
         builder: (ctx) => _buildDetailSection(
           ctx,
+          scam: scam,
+          fieldKey: 'what_to_do',
           title: 'LANGKAH PENCEGAHAN',
           icon: LucideIcons.shieldCheck,
           color: AppColors.emerald,
@@ -168,6 +188,8 @@ class _ScamDetailViewState extends State<ScamDetailView> {
         color: AppColors.emerald,
         builder: (ctx) => _buildDetailSection(
           ctx,
+          scam: scam,
+          fieldKey: 'if_already_scammed',
           title: 'JIKA SUDAH TERKENA',
           icon: LucideIcons.alertOctagon,
           color: AppColors.emerald,
@@ -186,6 +208,8 @@ class _ScamDetailViewState extends State<ScamDetailView> {
         color: AppColors.emerald,
         builder: (ctx) => _buildDetailSection(
           ctx,
+          scam: scam,
+          fieldKey: 'reporting_contacts',
           title: 'SALURAN BANTUAN / LAPORAN',
           icon: LucideIcons.phoneCall,
           color: AppColors.emerald,
@@ -202,13 +226,6 @@ class _ScamDetailViewState extends State<ScamDetailView> {
   @override
   Widget build(BuildContext context) {
     final (badgeBg, badgeText) = _getThemeBadgeColors(context, widget.scamDetail.themeColor);
-    final auth = Provider.of<AuthProvider>(context);
-    final videoProv = Provider.of<GuideVideoProvider>(context);
-    final override = videoProv.getVideoForGuide(widget.scamDetail.title);
-    final effectiveVideoId =
-        override?.youtubeVideoId ?? widget.scamDetail.youtubeVideoId;
-    final effectiveVideoTitle =
-        override?.youtubeVideoTitle ?? widget.scamDetail.youtubeVideoTitle;
     final tabs = _buildTabs(context);
 
     // Ensure selected tab is within bounds
@@ -226,22 +243,6 @@ class _ScamDetailViewState extends State<ScamDetailView> {
               title: 'Penjelasan Terperinci',
               subtitle: null,
               onBack: () => Navigator.pop(context),
-              trailing: [
-                if (auth.isAdmin)
-                  HeaderActionButton(
-                    icon: LucideIcons.video,
-                    label: 'Urus Video',
-                    color: AppColors.emeraldBadgeTextOf(context),
-                    backgroundColor: AppColors.emeraldBadgeBgOf(context),
-                    labelColor: AppColors.emeraldBadgeTextOf(context),
-                    onPressed: () => _showManageVideoDialog(
-                      context,
-                      currentVideoId: effectiveVideoId,
-                      currentVideoTitle: effectiveVideoTitle,
-                      hasOverride: override != null,
-                    ),
-                  ),
-              ],
             ),
 
             Expanded(
@@ -505,6 +506,9 @@ class _ScamDetailViewState extends State<ScamDetailView> {
             ),
             if (isAdmin)
               TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.textPrimaryOf(context),
+                ),
                 onPressed: () => _showManageVideoDialog(
                   context,
                   currentVideoId: videoId,
@@ -658,6 +662,9 @@ class _ScamDetailViewState extends State<ScamDetailView> {
             ),
             if (auth.isAdmin)
               TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.textPrimaryOf(context),
+                ),
                 onPressed: () => _showNewsEditorDialog(context),
                 icon: const Icon(LucideIcons.plus, size: 14),
                 label: const Text(
@@ -725,10 +732,31 @@ class _ScamDetailViewState extends State<ScamDetailView> {
                               width: 108,
                               height: 72,
                               color: AppColors.cardFillOf(context),
-                              child: item.imageUrl.isNotEmpty
+                              child: item.imageUrl.trim().isNotEmpty
                                   ? Image.network(
-                                      item.imageUrl,
+                                      item.imageUrl.trim(),
+                                      width: 108,
+                                      height: 72,
                                       fit: BoxFit.cover,
+                                      headers: kIsWeb
+                                          ? null
+                                          : const {
+                                              'User-Agent': 'Mozilla/5.0',
+                                            },
+                                      loadingBuilder: (context, child, progress) {
+                                        if (progress == null) return child;
+                                        return Center(
+                                          child: SizedBox(
+                                            width: 18,
+                                            height: 18,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: AppColors.textMutedOf(
+                                                  context),
+                                            ),
+                                          ),
+                                        );
+                                      },
                                       errorBuilder: (_, __, ___) => Center(
                                         child: Icon(
                                           LucideIcons.newspaper,
@@ -747,36 +775,18 @@ class _ScamDetailViewState extends State<ScamDetailView> {
                             ),
                           ),
                           const SizedBox(width: 12),
-                          // Topic, Date & Title on the right
+                          // Date & Title on the right
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Row(
-                                  children: [
-                                    Flexible(
-                                      child: Text(
-                                        scam.title.toUpperCase(),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          color: AppColors.rose,
-                                          fontSize: 9.5,
-                                          fontWeight: FontWeight.w800,
-                                          letterSpacing: 0.4,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      item.newsDate,
-                                      style: TextStyle(
-                                        color: AppColors.textMutedOf(context),
-                                        fontSize: 9.5,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ],
+                                Text(
+                                  item.newsDate,
+                                  style: TextStyle(
+                                    color: AppColors.textMutedOf(context),
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                 ),
                                 const SizedBox(height: 5),
                                 Text(
@@ -800,12 +810,13 @@ class _ScamDetailViewState extends State<ScamDetailView> {
                                           context,
                                           existing: item,
                                         ),
-                                        child: const Padding(
-                                          padding: EdgeInsets.all(4),
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(4),
                                           child: Icon(
                                             LucideIcons.pencil,
                                             size: 13,
-                                            color: AppColors.emerald,
+                                            color: AppColors.textPrimaryOf(
+                                                context),
                                           ),
                                         ),
                                       ),
@@ -1026,6 +1037,8 @@ class _ScamDetailViewState extends State<ScamDetailView> {
   // Original Detail Section Generator (preserves all original texts and structures)
   Widget _buildDetailSection(
     BuildContext context, {
+    required ScamDetail scam,
+    required String fieldKey,
     required String title,
     required IconData icon,
     Color color = AppColors.emerald,
@@ -1035,6 +1048,7 @@ class _ScamDetailViewState extends State<ScamDetailView> {
   }) {
     const activeColor = AppColors.emerald;
     final activeBulletColor = bulletColor ?? AppColors.emerald;
+    final auth = Provider.of<AuthProvider>(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1043,15 +1057,35 @@ class _ScamDetailViewState extends State<ScamDetailView> {
           children: [
             Icon(icon, color: activeColor, size: 14),
             const SizedBox(width: 8),
-            Text(
-              title,
-              style: const TextStyle(
-                color: activeColor,
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.8,
+            Expanded(
+              child: Text(
+                title,
+                style: const TextStyle(
+                  color: activeColor,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.8,
+                ),
               ),
             ),
+            if (auth.isAdmin)
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.textPrimaryOf(context),
+                ),
+                onPressed: () => _showEditSectionDialog(
+                  context,
+                  scam: scam,
+                  sectionTitle: title,
+                  fieldKey: fieldKey,
+                  currentItems: items,
+                ),
+                icon: const Icon(LucideIcons.pencil, size: 13),
+                label: const Text(
+                  'Edit',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                ),
+              ),
           ],
         ),
         const SizedBox(height: 12),
@@ -1085,6 +1119,115 @@ class _ScamDetailViewState extends State<ScamDetailView> {
             )),
       ],
     );
+  }
+
+  Future<void> _showEditSectionDialog(
+    BuildContext context, {
+    required ScamDetail scam,
+    required String sectionTitle,
+    required String fieldKey,
+    required List<String> currentItems,
+  }) async {
+    final itemsCtrl = TextEditingController(text: currentItems.join('\n'));
+    String? errorMsg;
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(
+            'Edit $sectionTitle',
+            style: TextStyle(
+              color: AppColors.textPrimaryOf(context),
+              fontWeight: FontWeight.w900,
+              fontSize: 14,
+            ),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Masukkan satu perkara setiap baris.',
+                  style: TextStyle(
+                    color: AppColors.textSecondaryOf(context),
+                    fontSize: 11,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                CustomTextField(
+                  controller: itemsCtrl,
+                  hintText: 'Satu perkara setiap baris...',
+                  maxLines: 8,
+                ),
+                if (errorMsg != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    errorMsg!,
+                    style: const TextStyle(
+                      color: AppColors.rose,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(
+                'Batal',
+                style: TextStyle(color: AppColors.textMutedOf(context)),
+              ),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF106452),
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () async {
+                final parsed = itemsCtrl.text
+                    .split('\n')
+                    .map((line) => line.trim())
+                    .where((line) => line.isNotEmpty)
+                    .toList();
+                if (parsed.isEmpty) {
+                  setDialogState(() {
+                    errorMsg = 'Sila masukkan sekurang-kurangnya satu perkara.';
+                  });
+                  return;
+                }
+                final ok = await Provider.of<ScamGuideProvider>(
+                  context,
+                  listen: false,
+                ).updateGuideSection(
+                  guide: scam,
+                  fieldKey: fieldKey,
+                  items: parsed,
+                );
+                if (ctx.mounted) Navigator.pop(ctx);
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        ok
+                            ? 'Kandungan "$sectionTitle" dikemas kini.'
+                            : 'Kandungan disimpan secara tempatan (gagal segerak ke awan).',
+                      ),
+                    ),
+                  );
+                }
+              },
+              child: const Text('Simpan'),
+            ),
+          ],
+        ),
+      ),
+    );
+    itemsCtrl.dispose();
   }
 
   Future<void> _showManageVideoDialog(

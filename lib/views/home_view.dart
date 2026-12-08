@@ -11,6 +11,53 @@ import 'auth_view.dart';
 class HomeView extends StatelessWidget {
   const HomeView({super.key});
 
+  Future<void> _confirmSignOut(BuildContext context, AuthProvider auth) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          'Log Keluar?',
+          style: TextStyle(
+            color: AppColors.textPrimaryOf(context),
+            fontWeight: FontWeight.w900,
+            fontSize: 14,
+          ),
+        ),
+        content: Text(
+          'Adakah anda pasti mahu log keluar daripada akaun anda?',
+          style: TextStyle(
+            color: AppColors.textSecondaryOf(context),
+            fontSize: 11.5,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(
+              'Batal',
+              style: TextStyle(color: AppColors.textMutedOf(context)),
+            ),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.rose,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text(
+              'Log Keluar',
+              style: TextStyle(fontWeight: FontWeight.w800),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await auth.signOut();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final game = Provider.of<GameProvider>(context, listen: false);
@@ -101,26 +148,9 @@ class HomeView extends StatelessWidget {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: AppColors.emeraldBadgeBgOf(context),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              auth.roleLabel,
-                              style: TextStyle(
-                                color: AppColors.emeraldBadgeTextOf(context),
-                                fontSize: 8.5,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
+                          const SizedBox(width: 8),
                           InkWell(
-                            onTap: () => auth.signOut(),
+                            onTap: () => _confirmSignOut(context, auth),
                             borderRadius: BorderRadius.circular(8),
                             child: Padding(
                               padding: const EdgeInsets.all(2),

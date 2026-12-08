@@ -122,6 +122,7 @@ class HistoryView extends StatelessWidget {
               GradientButton(
                 label: 'LOG MASUK / DAFTAR',
                 icon: LucideIcons.logIn,
+                gradientColors: const [Color(0xFF106452), Color(0xFF106452)],
                 onPressed: () => Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const AuthView()),
@@ -234,31 +235,10 @@ class HistoryView extends StatelessWidget {
             ),
 
             // Actions
-            Column(
-              children: [
-                Icon(
-                  LucideIcons.chevronRight,
-                  color: AppColors.textMutedOf(context),
-                  size: 18,
-                ),
-                const SizedBox(height: 6),
-                InkWell(
-                  onTap: () => _confirmDeleteLog(context, histProv, log.id),
-                  borderRadius: BorderRadius.circular(10),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-                    decoration: BoxDecoration(
-                      color: AppColors.roseBadgeBgOf(context),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(
-                      LucideIcons.trash2,
-                      color: AppColors.roseBadgeTextOf(context),
-                      size: 15,
-                    ),
-                  ),
-                ),
-              ],
+            Icon(
+              LucideIcons.chevronRight,
+              color: AppColors.textMutedOf(context),
+              size: 18,
             ),
           ],
         ),
@@ -346,54 +326,6 @@ class HistoryView extends StatelessWidget {
             },
             child: const Text(
               'Padam Semua',
-              style: TextStyle(fontWeight: FontWeight.w900),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _confirmDeleteLog(BuildContext context, HistoryProvider histProv, int logId) {
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: Text(
-          'Padam Rekod?',
-          style: TextStyle(
-            color: AppColors.textPrimaryOf(context),
-            fontWeight: FontWeight.w900,
-            fontSize: 15,
-          ),
-        ),
-        content: Text(
-          'Adakah anda pasti mahu memadam rekod latihan ini?',
-          style: TextStyle(
-            color: AppColors.textSecondaryOf(context),
-            fontSize: 12,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(
-              'Batal',
-              style: TextStyle(color: AppColors.textMutedOf(context)),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.roseBadgeBgOf(context),
-              foregroundColor: AppColors.roseBadgeTextOf(context),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10)),
-            ),
-            onPressed: () {
-              histProv.deleteLog(logId);
-              Navigator.pop(context);
-            },
-            child: const Text(
-              'Padam',
               style: TextStyle(fontWeight: FontWeight.w900),
             ),
           ),

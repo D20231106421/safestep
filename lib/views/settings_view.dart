@@ -425,7 +425,11 @@ class SettingsView extends StatelessWidget {
     final isDark = AppColors.isDark(context);
     final isEnabled = settings.liveAlertsEnabled;
 
-    final freqLabels = {'Tinggi': '15s', 'Sederhana': '45s', 'Rendah': '90s'};
+    final freqLabels = {
+      'Tinggi': '3 jam',
+      'Sederhana': '12 jam',
+      'Rendah': '24 jam',
+    };
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
@@ -558,7 +562,7 @@ class SettingsView extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  'Notifikasi auto setiap ${settings.notificationIntervalSeconds}s',
+                  'Notifikasi auto setiap ${freqLabels[settings.alertFrequency] ?? '${settings.notificationIntervalSeconds}s'}',
                   style: GoogleFonts.plusJakartaSans(
                     color: AppColors.emerald,
                     fontSize: 9,

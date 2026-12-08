@@ -200,7 +200,7 @@ class ModuleSelectionView extends StatelessWidget {
                           child: Padding(
                             padding: const EdgeInsets.all(16),
                             child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                              crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
                                 Container(
                                   width: 48,
@@ -218,54 +218,39 @@ class ModuleSelectionView extends StatelessWidget {
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.center,
                                     children: [
-                                      Row(
-                                        crossAxisAlignment: CrossAxisAlignment.center,
-                                        children: [
-                                          Expanded(
-                                            child: Text(
-                                              item['malay'] as String,
-                                              style: TextStyle(
-                                                color: AppColors.textPrimaryOf(context),
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w800,
-                                                height: 1.2,
-                                              ),
-                                            ),
+                                      Expanded(
+                                        child: Text(
+                                          item['malay'] as String,
+                                          style: TextStyle(
+                                            color: AppColors.textPrimaryOf(context),
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w800,
+                                            height: 1.2,
                                           ),
-                                          const SizedBox(width: 8),
-                                          if (isDone) ...[
-                                            const MetricChip.emerald(
-                                              label: 'Selesai',
-                                              icon: LucideIcons.checkCircle,
-                                              fontSize: 8.5,
-                                              iconSize: 10,
-                                            ),
-                                            const SizedBox(width: 6),
-                                          ],
-                                          MetricChip(
-                                            label: '$count Kes',
-                                            backgroundColor: count > 0
-                                                ? AppColors.emeraldBadgeBgOf(context)
-                                                : AppColors.roseBadgeBgOf(context),
-                                            textColor: count > 0
-                                                ? AppColors.emeraldBadgeTextOf(context)
-                                                : AppColors.roseBadgeTextOf(context),
-                                            fontSize: 8.5,
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        item['desc'] as String,
-                                        style: TextStyle(
-                                          color: AppColors.textSecondaryOf(context),
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w500,
-                                          height: 1.35,
                                         ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      if (isDone) ...[
+                                        const MetricChip.emerald(
+                                          label: 'Selesai',
+                                          icon: LucideIcons.checkCircle,
+                                          fontSize: 8.5,
+                                          iconSize: 10,
+                                        ),
+                                        const SizedBox(width: 6),
+                                      ],
+                                      MetricChip(
+                                        label: '$count Kes',
+                                        backgroundColor: count > 0
+                                            ? AppColors.emeraldBadgeBgOf(context)
+                                            : AppColors.roseBadgeBgOf(context),
+                                        textColor: count > 0
+                                            ? AppColors.emeraldBadgeTextOf(context)
+                                            : AppColors.roseBadgeTextOf(context),
+                                        fontSize: 8.5,
                                       ),
                                     ],
                                   ),

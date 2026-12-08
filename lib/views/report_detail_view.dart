@@ -9,6 +9,7 @@ import '../widgets/glass_app_bar.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/metric_chip.dart';
 import '../utils/medium_type_label.dart';
+import '../providers/history_provider.dart';
 import '../providers/scenario_provider.dart';
 
 class ReportDetailView extends StatelessWidget {
@@ -19,6 +20,7 @@ class ReportDetailView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scenProv = Provider.of<ScenarioProvider>(context, listen: false);
+    final histProv = Provider.of<HistoryProvider>(context, listen: false);
     final pct = log.total > 0 ? (log.score / log.total * 100).round() : 0;
     final passed = log.status == 'TAMAT';
 
@@ -32,6 +34,20 @@ class ReportDetailView extends StatelessWidget {
               title: 'Laporan Terperinci',
               subtitle: null,
               onBack: () => Navigator.pop(context),
+              trailing: [
+                InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => _confirmDeleteLog(context, histProv),
+                  child: const Padding(
+                    padding: EdgeInsets.all(6),
+                    child: Icon(
+                      LucideIcons.trash2,
+                      color: AppColors.rose,
+                      size: 16,
+                    ),
+                  ),
+                ),
+              ],
             ),
             Expanded(
               child: ListView(
@@ -559,5 +575,54 @@ class ReportDetailView extends StatelessWidget {
     final index = scenProv.masterScenarios.indexWhere((s) => s.id == id);
     if (index == -1) return null;
     return scenProv.masterScenarios[index];
+  }
+
+  void _confirmDeleteLog(BuildContext context, HistoryProvider histProv) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          'Padam Rekod?',
+          style: TextStyle(
+            color: AppColors.textPrimaryOf(context),
+            fontWeight: FontWeight.w900,
+            fontSize: 15,
+          ),
+        ),
+        content: Text(
+          'Adakah anda pasti mahu memadam rekod latihan ini?',
+          style: TextStyle(
+            color: AppColors.textSecondaryOf(context),
+            fontSize: 12,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(
+              'Batal',
+              style: TextStyle(color: AppColors.textMutedOf(context)),
+            ),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.roseBadgeBgOf(context),
+              foregroundColor: AppColors.roseBadgeTextOf(context),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
+            ),
+            onPressed: () {
+              histProv.deleteLog(log.id);
+              Navigator.pop(dialogContext);
+              Navigator.pop(context);
+            },
+            child: const Text(
+              'Padam',
+              style: TextStyle(fontWeight: FontWeight.w900),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

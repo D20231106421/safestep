@@ -21,23 +21,17 @@ class DifficultySelectionView extends StatelessWidget {
     final difficulties = [
       {
         'id': 'easy',
-        'title': 'Tahap Mudah (Easy)',
-        'desc':
-            'Senario asas dengan tanda amaran yang lebih jelas — sesuai untuk latihan permulaan.',
+        'title': 'Tahap Mudah',
         'icon': LucideIcons.shieldCheck,
       },
       {
         'id': 'medium',
-        'title': 'Tahap Sederhana (Medium)',
-        'desc':
-            'Taktik penyamaran yang lebih meyakinkan dan memerlukan penelitian pautan serta pengirim.',
+        'title': 'Tahap Sederhana',
         'icon': LucideIcons.shieldAlert,
       },
       {
         'id': 'hard',
-        'title': 'Tahap Sukar (Hard)',
-        'desc':
-            'Senario kompleks dengan tekanan psikologi tinggi, kecemasan palsu, dan umpan canggih.',
+        'title': 'Tahap Sukar',
         'icon': LucideIcons.flame,
       },
     ];
@@ -129,7 +123,7 @@ class DifficultySelectionView extends StatelessWidget {
                           child: Padding(
                             padding: const EdgeInsets.all(16),
                             child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                              crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
                                 Container(
                                   width: 48,
@@ -146,49 +140,33 @@ class DifficultySelectionView extends StatelessWidget {
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
-                                  child: Column(
+                                  child: Row(
                                     crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                                        CrossAxisAlignment.center,
                                     children: [
-                                      Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.center,
-                                        children: [
-                                          Expanded(
-                                            child: Text(
-                                              item['title'] as String,
-                                              style: TextStyle(
-                                                color: AppColors.textPrimaryOf(
-                                                    context),
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.w800,
-                                                height: 1.2,
-                                              ),
-                                            ),
+                                      Expanded(
+                                        child: Text(
+                                          item['title'] as String,
+                                          style: TextStyle(
+                                            color: AppColors.textPrimaryOf(
+                                                context),
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w800,
+                                            height: 1.2,
                                           ),
-                                          const SizedBox(width: 8),
-                                          MetricChip(
-                                            label: '$count Kes',
-                                            backgroundColor: count > 0
-                                                ? badgeBg
-                                                : AppColors.mutedBadgeBgOf(
-                                                    context),
-                                            textColor: count > 0
-                                                ? badgeText
-                                                : AppColors.mutedBadgeTextOf(
-                                                    context),
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 6),
-                                      Text(
-                                        item['desc'] as String,
-                                        style: TextStyle(
-                                          color: AppColors.textSecondaryOf(
-                                              context),
-                                          fontSize: 11,
-                                          height: 1.4,
                                         ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      MetricChip(
+                                        label: '$count Kes',
+                                        backgroundColor: count > 0
+                                            ? badgeBg
+                                            : AppColors.mutedBadgeBgOf(
+                                                context),
+                                        textColor: count > 0
+                                            ? badgeText
+                                            : AppColors.mutedBadgeTextOf(
+                                                context),
                                       ),
                                     ],
                                   ),

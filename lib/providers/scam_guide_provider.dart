@@ -58,6 +58,37 @@ class ScamGuideProvider with ChangeNotifier {
     notifyListeners();
   }
 
+  Future<bool> updateGuideSection({
+    required ScamDetail guide,
+    required String fieldKey,
+    required List<String> items,
+  }) async {
+    final updated = switch (fieldKey) {
+      'how_it_works' => guide.copyWith(howItWorks: items),
+      'warning_signs' => guide.copyWith(warningSigns: items),
+      'what_to_do' => guide.copyWith(whatToDo: items),
+      'if_already_scammed' => guide.copyWith(ifAlreadyScammed: items),
+      'reporting_contacts' => guide.copyWith(reportingContacts: items),
+      _ => null,
+    };
+    if (updated == null) return false;
+
+    final idx = _guides.indexWhere((g) =>
+        (guide.id != null && g.id == guide.id) || g.title == guide.title);
+    if (idx >= 0) {
+      _guides = [..._guides]..[idx] = updated;
+      notifyListeners();
+      await _saveCache();
+    }
+
+    return _cloud.updateScamGuideSection(
+      guideId: guide.id,
+      guideTitle: guide.title,
+      columnName: fieldKey,
+      items: items,
+    );
+  }
+
   Future<void> _saveCache() async {
     try {
       final prefs = await SharedPreferences.getInstance();

@@ -214,21 +214,21 @@ class _ScenarioEditorViewState extends State<ScenarioEditorView> {
                         runSpacing: 8,
                         children: [
                           _buildSafetyChip(
-                            label: 'MUDAH (EASY)',
+                            label: 'MUDAH',
                             value: 'easy',
                             groupValue: _difficulty,
                             activeColor: AppColors.emerald,
                             onTap: () => setState(() => _difficulty = 'easy'),
                           ),
                           _buildSafetyChip(
-                            label: 'SEDERHANA (MEDIUM)',
+                            label: 'SEDERHANA',
                             value: 'medium',
                             groupValue: _difficulty,
                             activeColor: AppColors.amber,
                             onTap: () => setState(() => _difficulty = 'medium'),
                           ),
                           _buildSafetyChip(
-                            label: 'SUKAR (HARD)',
+                            label: 'SUKAR',
                             value: 'hard',
                             groupValue: _difficulty,
                             activeColor: AppColors.rose,

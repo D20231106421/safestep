@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
 import '../app_theme.dart';
 import '../models/scenario.dart';
+import '../providers/scenario_provider.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/glass_card.dart';
 import 'scenario_editor_view.dart';
@@ -33,6 +35,7 @@ class ScenarioPreviewView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = AppColors.isDark(context);
+    final scenProv = Provider.of<ScenarioProvider>(context, listen: false);
 
     return Scaffold(
       backgroundColor: AppColors.canvasOf(context),
@@ -45,15 +48,33 @@ class ScenarioPreviewView extends StatelessWidget {
               title: 'Butiran Senario',
               onBack: () => Navigator.pop(context),
               trailing: [
-                HeaderActionButton(
-                  icon: LucideIcons.edit2,
-                  label: 'Edit',
-                  color: AppColors.textSecondaryOf(context),
-                  labelColor: AppColors.textSecondaryOf(context),
-                  onPressed: () => Navigator.push(
+                InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(
                       builder: (_) => ScenarioEditorView(scenario: scenario),
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: Icon(
+                      LucideIcons.pencil,
+                      color: AppColors.textSecondaryOf(context),
+                      size: 16,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => _confirmDelete(context, scenProv),
+                  child: const Padding(
+                    padding: EdgeInsets.all(6),
+                    child: Icon(
+                      LucideIcons.trash2,
+                      color: AppColors.rose,
+                      size: 16,
                     ),
                   ),
                 ),
@@ -849,6 +870,53 @@ class ScenarioPreviewView extends StatelessWidget {
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+
+  void _confirmDelete(BuildContext context, ScenarioProvider scenProv) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          'Padam Senario?',
+          style: TextStyle(
+            color: AppColors.textPrimaryOf(context),
+            fontWeight: FontWeight.w900,
+            fontSize: 15,
+          ),
+        ),
+        content: Text(
+          '"${scenario.sender}" akan dipadam secara kekal.',
+          style: TextStyle(
+            color: AppColors.textSecondaryOf(context),
+            fontSize: 12,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(
+              'Batal',
+              style: TextStyle(color: AppColors.textMutedOf(context)),
+            ),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.roseBadgeBgOf(context),
+              foregroundColor: AppColors.roseBadgeTextOf(context),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
+            ),
+            onPressed: () {
+              scenProv.deleteScenario(scenario.id);
+              Navigator.pop(dialogContext);
+              Navigator.pop(context);
+            },
+            child: const Text('Padam',
+                style: TextStyle(fontWeight: FontWeight.w900)),
+          ),
         ],
       ),
     );

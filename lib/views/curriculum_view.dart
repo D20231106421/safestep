@@ -204,149 +204,71 @@ class _CurriculumViewState extends State<CurriculumView> {
     int index,
   ) {
     final (typeBg, typeText) = _getTypeBadgeColors(context, s.type);
-    final isDark = AppColors.isDark(context);
 
     return GlassCard(
       padding: EdgeInsets.zero,
-      child: Column(
-        children: [
-          ListTile(
-            contentPadding: const EdgeInsets.fromLTRB(14, 8, 8, 4),
-            leading: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: typeBg,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(_typeIcon(s.type), color: typeText, size: 18),
-            ),
-            title: Text(
-              s.sender,
-              style: TextStyle(
-                color: s.isActive
-                    ? AppColors.textPrimaryOf(context)
-                    : AppColors.textMutedOf(context),
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            subtitle: Text(
-              s.category,
-              style: TextStyle(
-                color: AppColors.textMutedOf(context),
-                fontSize: 9,
-                fontWeight: FontWeight.w600,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            trailing: Switch(
-              value: s.isActive,
-              onChanged: (_) => scenProv.toggleScenarioActive(s.id),
-              activeThumbColor: Colors.white,
-              activeTrackColor: AppColors.emerald,
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ScenarioPreviewView(scenario: s),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-            child: Row(
-              children: [
-                GestureDetector(
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => ScenarioPreviewView(scenario: s),
-                    ),
+          child: Column(
+            children: [
+              ListTile(
+                contentPadding: const EdgeInsets.fromLTRB(14, 8, 8, 4),
+                leading: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: typeBg,
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Container(
-                    height: 26,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? AppColors.surfaceBorder.withValues(alpha: 0.6)
-                          : Colors.white,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: AppColors.surfaceBorderOf(context),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(LucideIcons.eye,
-                            color: AppColors.textSecondaryOf(context), size: 11),
-                        const SizedBox(width: 4),
-                        Text(
-                          'Butiran Senario',
-                          style: TextStyle(
-                            color: AppColors.textSecondaryOf(context),
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
+                  child: Icon(_typeIcon(s.type), color: typeText, size: 18),
+                ),
+                title: Text(
+                  s.sender,
+                  style: TextStyle(
+                    color: s.isActive
+                        ? AppColors.textPrimaryOf(context)
+                        : AppColors.textMutedOf(context),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
-                const SizedBox(width: 6),
-                _buildDifficultyBadge(context, s.difficulty),
-                const Spacer(),
-                GestureDetector(
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => ScenarioEditorView(scenario: s),
-                    ),
+                subtitle: Text(
+                  s.category,
+                  style: TextStyle(
+                    color: AppColors.textMutedOf(context),
+                    fontSize: 9,
+                    fontWeight: FontWeight.w600,
                   ),
-                  child: Container(
-                    height: 26,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? AppColors.surfaceBorder.withValues(alpha: 0.6)
-                          : Colors.white,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: AppColors.surfaceBorderOf(context),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(LucideIcons.edit2,
-                            color: AppColors.textSecondaryOf(context), size: 11),
-                        const SizedBox(width: 4),
-                        Text(
-                          'Edit',
-                          style: TextStyle(
-                            color: AppColors.textSecondaryOf(context),
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(width: 6),
-                GestureDetector(
-                  onTap: () => _confirmDelete(context, s, scenProv),
-                  child: Container(
-                    height: 26,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: AppColors.roseBadgeBgOf(context),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Icon(LucideIcons.trash2,
-                        color: AppColors.roseBadgeTextOf(context), size: 13.5),
-                  ),
+                trailing: Switch(
+                  value: s.isActive,
+                  onChanged: (_) => scenProv.toggleScenarioActive(s.id),
+                  activeThumbColor: Colors.white,
+                  activeTrackColor: AppColors.emerald,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-              ],
-            ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 10, 10),
+                child: Row(
+                  children: [
+                    _buildDifficultyBadge(context, s.difficulty),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -399,52 +321,6 @@ class _CurriculumViewState extends State<CurriculumView> {
       case 'phone':    return LucideIcons.phone;
       default:         return LucideIcons.file;
     }
-  }
-
-  void _confirmDelete(BuildContext context, Scenario s, ScenarioProvider scenProv) {
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: Text(
-          'Padam Senario?',
-          style: TextStyle(
-            color: AppColors.textPrimaryOf(context),
-            fontWeight: FontWeight.w900,
-            fontSize: 15,
-          ),
-        ),
-        content: Text(
-          '"${s.sender}" akan dipadam secara kekal.',
-          style: TextStyle(
-            color: AppColors.textSecondaryOf(context),
-            fontSize: 12,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(
-              'Batal',
-              style: TextStyle(color: AppColors.textMutedOf(context)),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.roseBadgeBgOf(context),
-              foregroundColor: AppColors.roseBadgeTextOf(context),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10)),
-            ),
-            onPressed: () {
-              scenProv.deleteScenario(s.id);
-              Navigator.pop(context);
-            },
-            child: const Text('Padam',
-                style: TextStyle(fontWeight: FontWeight.w900)),
-          ),
-        ],
-      ),
-    );
   }
 
   void _confirmReset(BuildContext context, ScenarioProvider scenProv) {

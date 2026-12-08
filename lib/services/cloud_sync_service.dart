@@ -247,6 +247,39 @@ class CloudSyncService {
     }
   }
 
+  Future<bool> updateScamGuideSection({
+    required int? guideId,
+    required String guideTitle,
+    required String columnName,
+    required List<String> items,
+  }) async {
+    const allowedColumns = {
+      'how_it_works',
+      'warning_signs',
+      'what_to_do',
+      'if_already_scammed',
+      'reporting_contacts',
+    };
+    if (!allowedColumns.contains(columnName)) return false;
+
+    final client = _client;
+    if (client == null) return false;
+    try {
+      final query = client.from(_scamGuidesTable).update({columnName: items});
+      if (guideId != null) {
+        await query.eq('id', guideId);
+      } else {
+        await query.eq('title', guideTitle);
+      }
+      debugPrint(
+          'CloudSyncService: Updated "$columnName" for "$guideTitle".');
+      return true;
+    } catch (e) {
+      debugPrint('CloudSyncService: Error updating scam guide section: $e');
+      return false;
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // SCAM GUIDE YOUTUBE VIDEOS (ADMIN-MANAGED, SHARED)
   // ---------------------------------------------------------------------------

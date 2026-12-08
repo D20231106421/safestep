@@ -18,7 +18,6 @@ class UserManagementView extends StatefulWidget {
 
 class _UserManagementViewState extends State<UserManagementView> {
   final _searchCtrl = TextEditingController();
-  String _roleFilter = 'all'; // 'all' | 'user' | 'admin' | 'super_admin'
 
   @override
   void initState() {
@@ -72,7 +71,6 @@ class _UserManagementViewState extends State<UserManagementView> {
 
     final query = _searchCtrl.text.trim().toLowerCase();
     final filtered = userProv.users.where((u) {
-      if (_roleFilter != 'all' && u.role != _roleFilter) return false;
       if (query.isEmpty) return true;
       return u.displayName.toLowerCase().contains(query) ||
           u.email.toLowerCase().contains(query);
@@ -91,7 +89,7 @@ class _UserManagementViewState extends State<UserManagementView> {
           children: [
             DarkPageHeader(
               title: 'Urus Pengguna',
-              subtitle: 'Pengguna, Admin & Akaun Admin Baharu',
+              subtitle: null,
               onBack: () => game.setGameState('menu'),
               trailing: [
                 HeaderActionButton(
@@ -144,21 +142,6 @@ class _UserManagementViewState extends State<UserManagementView> {
                       color: AppColors.textMutedOf(context),
                     ),
                     onChanged: (_) => setState(() {}),
-                  ),
-                  const SizedBox(height: 10),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        _filterChip(context, 'Semua', 'all'),
-                        const SizedBox(width: 8),
-                        _filterChip(context, 'Pengguna', 'user'),
-                        const SizedBox(width: 8),
-                        _filterChip(context, 'Admin', 'admin'),
-                        const SizedBox(width: 8),
-                        _filterChip(context, 'Super Admin', 'super_admin'),
-                      ],
-                    ),
                   ),
                 ],
               ),
@@ -410,37 +393,6 @@ class _UserManagementViewState extends State<UserManagementView> {
     );
   }
 
-  Widget _filterChip(BuildContext context, String label, String value) {
-    final selected = _roleFilter == value;
-    return GestureDetector(
-      onTap: () => setState(() => _roleFilter = value),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(
-          color: selected
-              ? AppColors.emerald.withValues(alpha: 0.18)
-              : AppColors.cardFillOf(context),
-          borderRadius: BorderRadius.circular(100),
-          border: Border.all(
-            color: selected
-                ? AppColors.emerald
-                : AppColors.surfaceBorderOf(context),
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: selected
-                ? AppColors.emerald
-                : AppColors.textSecondaryOf(context),
-            fontSize: 11,
-            fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-          ),
-        ),
-      ),
-    );
-  }
-
   Future<void> _showCreateAdminDialog(BuildContext context) async {
     final nameCtrl = TextEditingController();
     final emailCtrl = TextEditingController();
@@ -586,6 +538,8 @@ class _UserManagementViewState extends State<UserManagementView> {
     ManagedUser user, {
     required bool isSelf,
   }) async {
+    final isSuperAdmin =
+        Provider.of<AuthProvider>(context, listen: false).isSuperAdmin;
     final nameCtrl = TextEditingController(text: user.fullName);
     String selectedRole = user.role;
     bool submitting = false;
@@ -642,13 +596,16 @@ class _UserManagementViewState extends State<UserManagementView> {
                     contentPadding: const EdgeInsets.symmetric(
                         horizontal: 12, vertical: 10),
                   ),
-                  items: const [
-                    DropdownMenuItem(value: 'user', child: Text('Pengguna')),
-                    DropdownMenuItem(value: 'admin', child: Text('Admin')),
-                    DropdownMenuItem(
-                        value: 'super_admin', child: Text('Super Admin')),
+                  items: [
+                    const DropdownMenuItem(
+                        value: 'user', child: Text('Pengguna')),
+                    const DropdownMenuItem(
+                        value: 'admin', child: Text('Admin')),
+                    if (user.role == 'super_admin')
+                      const DropdownMenuItem(
+                          value: 'super_admin', child: Text('Super Admin')),
                   ],
-                  onChanged: isSelf
+                  onChanged: (isSelf || !isSuperAdmin || user.role == 'super_admin')
                       ? null
                       : (val) {
                           if (val != null) {

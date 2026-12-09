@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import '../app_theme.dart';
+import '../providers/auth_provider.dart';
 import '../providers/game_provider.dart';
 import '../providers/history_provider.dart';
+import '../providers/scoreboard_provider.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/gradient_button.dart';
 
@@ -14,6 +16,8 @@ class FeedbackView extends StatelessWidget {
   Widget build(BuildContext context) {
     final game = Provider.of<GameProvider>(context);
     final historyProv = Provider.of<HistoryProvider>(context, listen: false);
+    final scoreboardProv = Provider.of<ScoreboardProvider>(context, listen: false);
+    final auth = Provider.of<AuthProvider>(context, listen: false);
     final scenario = game.currentScenario;
     final isCorrect = game.lastChoiceCorrect == true;
 
@@ -199,7 +203,11 @@ class FeedbackView extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 15),
                 borderRadius: BorderRadius.circular(16),
                 gradientColors: const [Color(0xFF106452), Color(0xFF106452)],
-                onPressed: () => game.nextScenario(historyProv),
+                onPressed: () => game.nextScenario(
+                  historyProv,
+                  scoreboardProvider: scoreboardProv,
+                  isAdminOrSuperAdmin: auth.isAdmin,
+                ),
               ),
             ),
           ],

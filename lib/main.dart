@@ -12,6 +12,7 @@ import 'providers/auth_provider.dart';
 import 'providers/guide_news_provider.dart';
 import 'providers/guide_video_provider.dart';
 import 'providers/scam_guide_provider.dart';
+import 'providers/scoreboard_provider.dart';
 import 'providers/user_management_provider.dart';
 import 'services/notification_service.dart';
 import 'services/identity_service.dart';
@@ -26,6 +27,7 @@ import 'views/history_view.dart';
 import 'views/curriculum_view.dart';
 import 'views/difficulty_selection_view.dart';
 import 'views/settings_view.dart';
+import 'views/scoreboard_view.dart';
 import 'views/user_management_view.dart';
 import 'widgets/phishing_logo.dart';
 
@@ -88,6 +90,7 @@ class SafeStepApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => ScamGuideProvider()),
         ChangeNotifierProvider(create: (_) => SettingsProvider()),
         ChangeNotifierProvider(create: (_) => HistoryProvider()),
+        ChangeNotifierProvider(create: (_) => ScoreboardProvider()),
         ChangeNotifierProvider(create: (_) => ScenarioProvider()),
         ChangeNotifierProvider(create: (_) => GameProvider()),
       ],
@@ -131,11 +134,13 @@ class _AppBootstrapState extends State<AppBootstrap> {
     final scamGuideProv = Provider.of<ScamGuideProvider>(context, listen: false);
     final scenProv = Provider.of<ScenarioProvider>(context, listen: false);
     final histProv = Provider.of<HistoryProvider>(context, listen: false);
+    final scoreboardProv = Provider.of<ScoreboardProvider>(context, listen: false);
     final settingsProv = Provider.of<SettingsProvider>(context, listen: false);
     final gameProv = Provider.of<GameProvider>(context, listen: false);
 
     authProv.onAuthChanged = () {
       histProv.loadHistory();
+      scoreboardProv.loadMyScores();
       if (!authProv.isAdmin && gameProv.gameState == 'manage_sim') {
         gameProv.setGameState('menu');
       }
@@ -152,6 +157,7 @@ class _AppBootstrapState extends State<AppBootstrap> {
         guideNewsProv.loadNews(),
         guideVideoProv.loadVideos(),
         histProv.loadHistory(),
+        scoreboardProv.loadMyScores(),
         settingsProv.loadSettings(),
       ]);
     } catch (e, stackTrace) {
@@ -234,6 +240,8 @@ class _ViewRouter extends StatelessWidget {
         return const TrendsView(key: ValueKey('trends'));
       case 'history':
         return const HistoryView(key: ValueKey('history'));
+      case 'scoreboard':
+        return const ScoreboardView(key: ValueKey('scoreboard'));
       case 'manage_sim':
         return const CurriculumView(key: ValueKey('manage_sim'));
       case 'manage_users':

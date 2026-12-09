@@ -4,13 +4,16 @@ import '../models/scenario.dart';
 import '../models/history_log.dart';
 import '../services/api_service.dart';
 import 'history_provider.dart';
+import 'scoreboard_provider.dart';
 
 class GameProvider with ChangeNotifier {
   final ApiService _apiService = ApiService();
 
   // Core navigation state
-  String _gameState = 'menu'; // 'menu' | 'choose_difficulty' | 'choose_category' | 'playing' | 'feedback' | 'end' | 'trends' | 'history' | 'manage_sim'
+  String _gameState = 'menu'; // 'menu' | 'choose_difficulty' | 'choose_category' | 'playing' | 'feedback' | 'end' | 'trends' | 'history' | 'scoreboard' | 'manage_sim'
   String? _selectedDifficulty; // 'easy' | 'medium' | 'hard' | null
+  String? _selectedModuleId;
+  bool _isNewHighScore = false;
   
   // Game session states
   List<Scenario> _currentPool = [];
@@ -40,6 +43,9 @@ class GameProvider with ChangeNotifier {
   // Getters
   String get gameState => _gameState;
   String? get selectedDifficulty => _selectedDifficulty;
+  String? get selectedModuleId => _selectedModuleId;
+  bool get isNewHighScore => _isNewHighScore;
+  int get maxScore => _currentPool.length * 2;
   List<Scenario> get currentPool => _currentPool;
   int get currentIndex => _currentIndex;
   int get score => _score;
@@ -205,6 +211,8 @@ class GameProvider with ChangeNotifier {
 
     // Shuffle and pick
     filtered.shuffle(Random());
+    _selectedModuleId = catId;
+    _isNewHighScore = false;
     _currentPool = filtered;
     _currentIndex = 0;
     _score = 0;
@@ -238,6 +246,7 @@ class GameProvider with ChangeNotifier {
     _isIdentifyCorrect = isCorrect;
 
     if (isCorrect) {
+      _score += 1;
       if (correctValue) {
         _identifyFeedback = "Tepat Sekali! Anda bijak. Ini sememangnya penipuan siber yang sangat merbahaya. (Scam)";
       } else {
@@ -349,9 +358,17 @@ class GameProvider with ChangeNotifier {
   }
 
   // Next Round flow
-  void nextScenario(HistoryProvider historyProvider) {
+  void nextScenario(
+    HistoryProvider historyProvider, {
+    ScoreboardProvider? scoreboardProvider,
+    bool isAdminOrSuperAdmin = false,
+  }) {
     if (_shields <= 0) {
-      finalizeSession(historyProvider);
+      finalizeSession(
+        historyProvider,
+        scoreboardProvider: scoreboardProvider,
+        isAdminOrSuperAdmin: isAdminOrSuperAdmin,
+      );
       return;
     }
 
@@ -368,24 +385,49 @@ class GameProvider with ChangeNotifier {
       notifyListeners();
       triggerTyping();
     } else {
-      finalizeSession(historyProvider);
+      finalizeSession(
+        historyProvider,
+        scoreboardProvider: scoreboardProvider,
+        isAdminOrSuperAdmin: isAdminOrSuperAdmin,
+      );
     }
   }
 
-  void finalizeSession(HistoryProvider historyProvider) {
+  void finalizeSession(
+    HistoryProvider historyProvider, {
+    ScoreboardProvider? scoreboardProvider,
+    bool isAdminOrSuperAdmin = false,
+  }) {
     final dateString = _formatCurrentMalayDate();
+    final totalPossible = _currentPool.length * 2;
     
     final newReport = HistoryLog(
       id: DateTime.now().millisecondsSinceEpoch,
       date: dateString,
       score: _score,
-      total: _currentPool.length,
+      total: totalPossible,
       shields: _shields,
       status: _shields > 0 ? 'TAMAT' : 'KECUNDANG',
       results: _sessionResults,
     );
 
     historyProvider.addLog(newReport);
+
+    if (scoreboardProvider != null && _selectedModuleId != null) {
+      scoreboardProvider
+          .recordModuleScore(
+        moduleId: _selectedModuleId!,
+        score: _score,
+        isAdminOrSuperAdmin: isAdminOrSuperAdmin,
+      )
+          .then((isNew) {
+        if (isNew) {
+          _isNewHighScore = true;
+          notifyListeners();
+        }
+      });
+    }
+
     _gameState = 'end';
     notifyListeners();
   }

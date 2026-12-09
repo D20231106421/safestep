@@ -428,3 +428,63 @@ grant execute on function public.is_super_admin_user() to authenticated;
 grant execute on function public.super_admin_promote_created_admin(uuid, text) to authenticated;
 grant execute on function public.super_admin_update_user(uuid, text, text) to authenticated;
 grant execute on function public.super_admin_delete_user(uuid) to authenticated;
+
+-- 8. User Module Best Scores & Scoreboard (Leaderboard excluding admin & super_admin)
+create table if not exists public.user_module_scores (
+  user_id uuid not null references public.users(id) on delete cascade,
+  module_id text not null,
+  best_score integer not null default 0,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, module_id)
+);
+
+create index if not exists idx_user_module_scores_module
+  on public.user_module_scores (module_id, best_score desc);
+
+grant select, insert, update, delete on table public.user_module_scores to authenticated;
+alter table public.user_module_scores enable row level security;
+
+drop policy if exists "Users can manage own module scores" on public.user_module_scores;
+create policy "Users can manage own module scores"
+  on public.user_module_scores for all
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+-- Public/Authenticated Scoreboard RPC: sums best_score across all modules except 'all',
+-- and strictly excludes 'admin' and 'super_admin' accounts.
+create or replace function public.get_scoreboard(limit_count integer default 50)
+returns table (
+  rank bigint,
+  user_id uuid,
+  display_name text,
+  total_score integer,
+  modules_played integer
+)
+language sql
+security definer
+set search_path = public
+stable
+as $$
+  select
+    dense_rank() over (order by coalesce(sum(s.best_score), 0) desc) as rank,
+    u.id as user_id,
+    coalesce(
+      nullif(trim(u.full_name), ''),
+      nullif(split_part(coalesce(u.email, ''), '@', 1), ''),
+      'Pengguna'
+    ) as display_name,
+    coalesce(sum(s.best_score), 0)::integer as total_score,
+    count(s.module_id)::integer as modules_played
+  from public.users u
+  inner join public.user_module_scores s
+    on s.user_id = u.id
+   and s.module_id <> 'all'
+  where u.role = 'user'
+  group by u.id, u.full_name, u.email
+  having coalesce(sum(s.best_score), 0) > 0
+  order by total_score desc, min(s.updated_at) asc, display_name asc
+  limit greatest(coalesce(limit_count, 50), 1);
+$$;
+
+grant execute on function public.get_scoreboard(integer) to anon, authenticated;

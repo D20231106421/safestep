@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import '../app_theme.dart';
+import '../providers/auth_provider.dart';
 import '../providers/game_provider.dart';
+import '../providers/scoreboard_provider.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/gradient_button.dart';
+import '../widgets/metric_chip.dart';
 
 class EndView extends StatelessWidget {
   const EndView({super.key});
@@ -12,13 +15,18 @@ class EndView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final game = Provider.of<GameProvider>(context);
+    final auth = Provider.of<AuthProvider>(context);
+    final scoreboard = Provider.of<ScoreboardProvider>(context);
 
-    final total   = game.currentPool.length;
-    final score   = game.score;
-    final shields = game.shields;
-    final status  = shields > 0 ? 'TAMAT' : 'KECUNDANG';
-    final passed  = status == 'TAMAT';
-    final pct     = total > 0 ? (score / total * 100).round() : 0;
+    final totalQuestions = game.currentPool.length;
+    final maxScore = game.maxScore;
+    final score    = game.score;
+    final shields  = game.shields;
+    final status   = shields > 0 ? 'TAMAT' : 'KECUNDANG';
+    final passed   = status == 'TAMAT';
+    final pct      = maxScore > 0 ? (score / maxScore * 100).round() : 0;
+    final moduleId = game.selectedModuleId;
+    final moduleBest = moduleId != null ? scoreboard.bestScoreForModule(moduleId) : 0;
 
     final heroColor = passed ? AppColors.emerald : AppColors.rose;
     final heroMuted = passed ? AppColors.emeraldMuted : AppColors.rose;
@@ -116,7 +124,7 @@ class EndView extends StatelessWidget {
                                 width: 92,
                                 height: 92,
                                 child: CircularProgressIndicator(
-                                  value: total > 0 ? score / total : 0,
+                                  value: maxScore > 0 ? (score / maxScore).clamp(0.0, 1.0) : 0,
                                   strokeWidth: 7,
                                   backgroundColor: AppColors.surfaceBorderOf(context),
                                   valueColor: AlwaysStoppedAnimation<Color>(
@@ -156,14 +164,44 @@ class EndView extends StatelessWidget {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                             children: [
-                              _buildStat(context, '$score / $total', 'Betul',
+                              _buildStat(context, '$score / $maxScore', 'Skor',
                                   LucideIcons.target, AppColors.emeraldBadgeBgOf(context), AppColors.emeraldBadgeTextOf(context)),
                               _buildStat(context, '$shields / 3', 'Perisai',
                                   LucideIcons.shield, AppColors.emeraldBadgeBgOf(context), AppColors.emeraldBadgeTextOf(context)),
-                              _buildStat(context, '$total', 'Soalan',
+                              _buildStat(context, '$totalQuestions', 'Soalan',
                                   LucideIcons.fileText, AppColors.emeraldBadgeBgOf(context), AppColors.emeraldBadgeTextOf(context)),
                             ],
                           ),
+                          if (auth.isLoggedIn && !auth.isAdmin && moduleId != null) ...[
+                            const SizedBox(height: 14),
+                            Divider(
+                              color: AppColors.surfaceBorderOf(context),
+                              height: 1,
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                if (game.isNewHighScore) ...[
+                                  const MetricChip.emerald(
+                                    label: 'Rekod Baharu!',
+                                    icon: LucideIcons.sparkles,
+                                    fontSize: 9.5,
+                                    iconSize: 12,
+                                  ),
+                                  const SizedBox(width: 8),
+                                ],
+                                MetricChip(
+                                  label: 'Skor Tertinggi Modul: $moduleBest',
+                                  icon: LucideIcons.trophy,
+                                  backgroundColor: AppColors.mutedBadgeBgOf(context),
+                                  textColor: AppColors.mutedBadgeTextOf(context),
+                                  fontSize: 9.5,
+                                  iconSize: 12,
+                                ),
+                              ],
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -204,6 +242,16 @@ class EndView extends StatelessWidget {
                       borderRadius: BorderRadius.circular(16),
                       gradientColors: const [Color(0xFF106452), Color(0xFF106452)],
                       onPressed: () => game.setGameState('menu'),
+                    ),
+                    const SizedBox(height: 10),
+                    GlassButton(
+                      label: 'PAPAN SKOR',
+                      icon: LucideIcons.trophy,
+                      width: double.infinity,
+                      fontSize: 12,
+                      padding: const EdgeInsets.symmetric(vertical: 15),
+                      borderRadius: BorderRadius.circular(16),
+                      onPressed: () => game.setGameState('scoreboard'),
                     ),
                     const SizedBox(height: 10),
                     GlassButton(

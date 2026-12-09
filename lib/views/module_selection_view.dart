@@ -7,6 +7,7 @@ import '../providers/auth_provider.dart';
 import '../providers/game_provider.dart';
 import '../providers/history_provider.dart';
 import '../providers/scenario_provider.dart';
+import '../providers/scoreboard_provider.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/metric_chip.dart';
@@ -20,6 +21,7 @@ class ModuleSelectionView extends StatelessWidget {
     final game = Provider.of<GameProvider>(context, listen: false);
     final scenarioProv = Provider.of<ScenarioProvider>(context);
     final historyProv = Provider.of<HistoryProvider>(context);
+    final scoreboardProv = Provider.of<ScoreboardProvider>(context);
     final auth = Provider.of<AuthProvider>(context);
 
     final answeredScenarioIds = <int>{
@@ -172,6 +174,7 @@ class ModuleSelectionView extends StatelessWidget {
                   final catId = item['id'] as String;
                   final count = getCategoryCount(catId);
                   final isDone = isModuleDone(catId);
+                  final bestScore = scoreboardProv.bestScoreForModule(catId);
                   final (badgeBg, badgeText) = getModuleColors(catId);
 
                   return Padding(
@@ -222,14 +225,30 @@ class ModuleSelectionView extends StatelessWidget {
                                     crossAxisAlignment: CrossAxisAlignment.center,
                                     children: [
                                       Expanded(
-                                        child: Text(
-                                          item['malay'] as String,
-                                          style: TextStyle(
-                                            color: AppColors.textPrimaryOf(context),
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w800,
-                                            height: 1.2,
-                                          ),
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              item['malay'] as String,
+                                              style: TextStyle(
+                                                color: AppColors.textPrimaryOf(context),
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w800,
+                                                height: 1.2,
+                                              ),
+                                            ),
+                                            if (auth.isLoggedIn && !auth.isAdmin && bestScore > 0) ...[
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                'Skor Tertinggi: $bestScore',
+                                                style: TextStyle(
+                                                  color: AppColors.emeraldBadgeTextOf(context),
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                            ],
+                                          ],
                                         ),
                                       ),
                                       const SizedBox(width: 8),

@@ -20,6 +20,7 @@ class CloudSyncService {
   static const String _scamGuidesTable = 'scam_guides';
   static const String _guideVideosTable = 'scam_guide_videos';
   static const String _guideNewsTable = 'scam_guide_news';
+  static const String _moduleScoresTable = 'user_module_scores';
 
   SupabaseClient? get _client =>
       SupabaseOptions.isConfigured ? Supabase.instance.client : null;
@@ -569,5 +570,67 @@ class CloudSyncService {
       debugPrint('CloudSyncService: deleteManagedUser error: $e');
       return 'Gagal memadam pengguna.';
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // MODULE SCORES & SCOREBOARD (LEADERBOARD)
+  // ---------------------------------------------------------------------------
+
+  Future<Map<String, int>> fetchUserModuleScores(String userId) async {
+    final client = _client;
+    if (client == null) return {};
+    try {
+      final rows = await client
+          .from(_moduleScoresTable)
+          .select('module_id, best_score')
+          .eq('user_id', userId);
+      final Map<String, int> scores = {};
+      for (final row in rows) {
+        final moduleId = row['module_id'] as String?;
+        final bestScore = (row['best_score'] as num?)?.toInt();
+        if (moduleId != null && bestScore != null) {
+          scores[moduleId] = bestScore;
+        }
+      }
+      return scores;
+    } catch (e) {
+      debugPrint('CloudSyncService: Error fetching module scores: $e');
+      return {};
+    }
+  }
+
+  Future<void> upsertUserModuleScore(
+    String userId,
+    String moduleId,
+    int bestScore,
+  ) async {
+    final client = _client;
+    if (client == null) return;
+    try {
+      await client.from(_moduleScoresTable).upsert({
+        'user_id': userId,
+        'module_id': moduleId,
+        'best_score': bestScore,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }, onConflict: 'user_id,module_id');
+    } catch (e) {
+      debugPrint('CloudSyncService: Error saving module score: $e');
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> fetchScoreboard({int limit = 50}) async {
+    final client = _client;
+    if (client == null) return [];
+    final rows = await client.rpc(
+      'get_scoreboard',
+      params: {'limit_count': limit},
+    );
+    if (rows is List) {
+      return rows
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    }
+    return [];
   }
 }

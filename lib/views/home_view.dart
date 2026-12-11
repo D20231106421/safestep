@@ -128,23 +128,43 @@ class HomeView extends StatelessWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
-                            auth.isAdmin
-                                ? LucideIcons.shieldCheck
-                                : LucideIcons.userCheck,
-                            size: 14,
-                            color: AppColors.emerald,
-                          ),
-                          const SizedBox(width: 6),
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 120),
-                            child: Text(
-                              auth.displayName,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: AppColors.textPrimaryOf(context),
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w800,
+                          InkWell(
+                            onTap: () => game.setGameState('edit_profile'),
+                            borderRadius: BorderRadius.circular(8),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 2, vertical: 2),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    auth.isAdmin
+                                        ? LucideIcons.shieldCheck
+                                        : LucideIcons.userCheck,
+                                    size: 14,
+                                    color: AppColors.emerald,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  ConstrainedBox(
+                                    constraints:
+                                        const BoxConstraints(maxWidth: 120),
+                                    child: Text(
+                                      auth.displayName,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: AppColors.textPrimaryOf(context),
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Icon(
+                                    LucideIcons.pencil,
+                                    size: 11,
+                                    color: AppColors.textMutedOf(context),
+                                  ),
+                                ],
                               ),
                             ),
                           ),

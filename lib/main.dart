@@ -28,6 +28,7 @@ import 'views/curriculum_view.dart';
 import 'views/difficulty_selection_view.dart';
 import 'views/settings_view.dart';
 import 'views/scoreboard_view.dart';
+import 'views/edit_profile_view.dart';
 import 'views/user_management_view.dart';
 import 'widgets/phishing_logo.dart';
 
@@ -250,6 +251,8 @@ class _ViewRouter extends StatelessWidget {
         return const AuthView(key: ValueKey('auth'));
       case 'settings':
         return const SettingsView(key: ValueKey('settings'));
+      case 'edit_profile':
+        return const EditProfileView(key: ValueKey('edit_profile'));
       default:
         return const HomeView(key: ValueKey('menu'));
     }
@@ -258,11 +261,13 @@ class _ViewRouter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final gameState = context.select<GameProvider, String>((g) => g.gameState);
+    final isLoggedIn = context.select<AuthProvider, bool>((a) => a.isLoggedIn);
     final isAdmin = context.select<AuthProvider, bool>((a) => a.isAdmin);
     final isSuperAdmin =
         context.select<AuthProvider, bool>((a) => a.isSuperAdmin);
     final effectiveState = ((gameState == 'manage_sim' && !isAdmin) ||
-            (gameState == 'manage_users' && !isSuperAdmin))
+            (gameState == 'manage_users' && !isSuperAdmin) ||
+            (gameState == 'edit_profile' && !isLoggedIn))
         ? 'menu'
         : gameState;
 

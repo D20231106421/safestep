@@ -424,10 +424,30 @@ begin
 end;
 $$;
 
+create or replace function public.delete_own_account()
+returns void
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Pengguna tidak log masuk.';
+  end if;
+
+  if public.is_super_admin_user() then
+    raise exception 'Akaun Super Admin tidak boleh dipadam sendiri.';
+  end if;
+
+  delete from auth.users where id = auth.uid();
+end;
+$$;
+
 grant execute on function public.is_super_admin_user() to authenticated;
 grant execute on function public.super_admin_promote_created_admin(uuid, text) to authenticated;
 grant execute on function public.super_admin_update_user(uuid, text, text) to authenticated;
 grant execute on function public.super_admin_delete_user(uuid) to authenticated;
+grant execute on function public.delete_own_account() to authenticated;
 
 -- 8. User Module Best Scores & Scoreboard (Leaderboard excluding admin & super_admin)
 create table if not exists public.user_module_scores (

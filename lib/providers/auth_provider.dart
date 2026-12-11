@@ -208,6 +208,102 @@ class AuthProvider with ChangeNotifier {
     }
   }
 
+  Future<bool> updateProfile({
+    required String fullName,
+    String? newPassword,
+  }) async {
+    if (!SupabaseOptions.isConfigured || _user == null) {
+      _errorMessage = 'Sila log masuk terlebih dahulu.';
+      notifyListeners();
+      return false;
+    }
+
+    final trimmedName = fullName.trim();
+    if (trimmedName.isEmpty) {
+      _errorMessage = 'Nama penuh tidak boleh kosong.';
+      notifyListeners();
+      return false;
+    }
+
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final client = Supabase.instance.client;
+      await client
+          .from('users')
+          .update({'full_name': trimmedName})
+          .eq('id', _user!.id);
+
+      final hasNewPassword =
+          newPassword != null && newPassword.trim().isNotEmpty;
+      final res = await client.auth.updateUser(
+        UserAttributes(
+          password: hasNewPassword ? newPassword : null,
+          data: {'full_name': trimmedName},
+        ),
+      );
+
+      if (res.user != null) {
+        _user = res.user;
+      }
+      _fullName = trimmedName;
+      _isLoading = false;
+      notifyListeners();
+      return true;
+    } on AuthException catch (e) {
+      _errorMessage = _mapAuthError(e.message);
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    } catch (e) {
+      _errorMessage = 'Gagal mengemas kini profil. Sila cuba lagi.';
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> deleteOwnAccount() async {
+    if (!SupabaseOptions.isConfigured || _user == null) {
+      _errorMessage = 'Sila log masuk terlebih dahulu.';
+      notifyListeners();
+      return false;
+    }
+
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final client = Supabase.instance.client;
+      await client.rpc('delete_own_account');
+      try {
+        await client.auth.signOut();
+      } catch (_) {}
+      _user = null;
+      _role = UserRole.guest;
+      _fullName = null;
+      _isLoading = false;
+      notifyListeners();
+      onAuthChanged?.call();
+      return true;
+    } on PostgrestException catch (e) {
+      _errorMessage = e.message.isNotEmpty
+          ? e.message
+          : 'Gagal memadam akaun. Sila pastikan fungsi pangkalan data telah dikemas kini.';
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    } catch (e) {
+      _errorMessage = 'Gagal memadam akaun. Sila cuba lagi.';
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
   Future<void> signOut() async {
     if (!SupabaseOptions.isConfigured) return;
     _isLoading = true;
